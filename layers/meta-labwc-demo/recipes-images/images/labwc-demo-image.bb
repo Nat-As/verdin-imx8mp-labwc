@@ -82,10 +82,11 @@ disable_conflicting_services () {
 }
 ROOTFS_POSTPROCESS_COMMAND += "disable_conflicting_services;"
 
-# SSH server: Toradex images ship dropbear (packagegroup-basic); make it
+# SSH server: OpenSSH (TASK_BASIC_SSHDAEMON in conf/layer.conf replaces
+# Toradex's dropbear in packagegroup-basic, so ssh-copy-id works); make it
 # explicit. Root login is disabled (no debug-tweaks in local.conf): log in as
 # the desktop or admin user (see "Logins" below).
-IMAGE_FEATURES += "ssh-server-dropbear"
+IMAGE_FEATURES += "ssh-server-openssh"
 
 # Boot into the graphical target so kiosk.service starts
 SYSTEMD_DEFAULT_TARGET = "graphical.target"

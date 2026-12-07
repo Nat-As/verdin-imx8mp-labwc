@@ -40,7 +40,7 @@ OpenCV and Java applications.
 | NPU | 2.3 TOPS NPU: OpenVX with NN extensions, RapidOpenVX, TIM-VX, TensorFlow Lite 2.16 (C++ and Python `tflite_runtime`) with the VX delegate |
 | Video | Hantro VPU (H.264/H.265/VP9 decode, H.264/H.265 encode) with GStreamer plugins |
 | Shell | fish (default for the terminal, SSH and the console), bash |
-| Networking | NetworkManager (`nmtui`, `nmcli`), Bluetooth (BlueZ, Blueman), SSH server (dropbear) |
+| Networking | NetworkManager (`nmtui`, `nmcli`), Bluetooth (BlueZ, Blueman), SSH server (OpenSSH) |
 | Tools | nano, neofetch, htop, tmux, tree, git, curl, wget, rsync, nmap, gzip, man (with man pages) |
 | Development | gcc/g++, make, cmake, meson, ninja, gdb, and headers for every installed library (incl. Wayland) |
 | C# / .NET | .NET 10 LTS (runtime and SDK), OpenCvSharp for OpenCV with OpenCL, offline NuGet feed; **GPU Test** app (C#, Avalonia 12.1.4 on Wayland, OpenGL ES) |
@@ -51,12 +51,12 @@ OpenCV and Java applications.
 
 ## Download and install
 
-**Release v1.0.3:**
-**[⬇ Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.3.tar](https://github.com/Nat-As/verdin-imx8mp-labwc/releases/download/v1.0.3/Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.3.tar)** (670 MB)
+**Release v1.0.4:**
+**[⬇ Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.4.tar](https://github.com/Nat-As/verdin-imx8mp-labwc/releases/download/v1.0.4/Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.4.tar)** (671 MB)
 
-SHA-256: `62906e2eb61f523130000635cce5a4878fb8d85619b9ee52da60f226d8ebc7f0`
-([checksum file](https://github.com/Nat-As/verdin-imx8mp-labwc/releases/download/v1.0.3/Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.3.tar.sha256),
-[release notes](https://github.com/Nat-As/verdin-imx8mp-labwc/releases/tag/v1.0.3),
+SHA-256: `ee924d8c4615c1542c700ca495eeda77435b743a48d5f21e4722b5a3083385f2`
+([checksum file](https://github.com/Nat-As/verdin-imx8mp-labwc/releases/download/v1.0.4/Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.4.tar.sha256),
+[release notes](https://github.com/Nat-As/verdin-imx8mp-labwc/releases/tag/v1.0.4),
 [all releases](https://github.com/Nat-As/verdin-imx8mp-labwc/releases))
 
 Install it with [Toradex Easy Installer](https://developer.toradex.com/easy-installer/toradex-easy-installer/) (Tezi):
@@ -64,7 +64,7 @@ Install it with [Toradex Easy Installer](https://developer.toradex.com/easy-inst
 1. Start the module in Tezi ([recovery mode](https://developer.toradex.com/hardware/hardware-resources/recovery-mode/imx-recovery-mode/)).
 2. Extract the tarball onto a FAT32 or ext4 formatted USB stick or SD card:
    ```sh
-   tar -xf Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.3.tar -C /media/<stick>/
+   tar -xf Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.4.tar -C /media/<stick>/
    ```
 3. Plug the stick into the Mallow board. Tezi lists **"Toradex Embedded Linux labwc Demo Image"**.
 4. Select it, click **Install**, accept the NXP EULA, and click **Reboot** when it finishes.
@@ -83,9 +83,9 @@ In recovery mode, Tezi also runs a network over the USB OTG cable (USB NCM/RNDIS
 image to Tezi over that link and announces it with Zeroconf, so Tezi lists it by itself:
 
 ```sh
-./serve-tezi.sh v1.0.3                      # release/v1.0.3/...Tezi_v1.0.3.tar
+./serve-tezi.sh v1.0.4                      # release/v1.0.4/...Tezi_v1.0.4.tar
 ./serve-tezi.sh build                       # the current build
-./serve-tezi.sh ~/Downloads/Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.3.tar
+./serve-tezi.sh ~/Downloads/Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.4.tar
 ```
 
 Then install it in Tezi as above; Ctrl+C stops the server when Tezi has finished. The script
@@ -177,13 +177,9 @@ The hostname is `argos-<serial-number>` (for example `argos-15629353`), and mDNS
 `ssh argos_user@argos-<serial-number>.local` also works. The prefix is set with
 `LABWC_DEMO_HOSTNAME_PREFIX` in `layers/meta-labwc-demo/conf/layer.conf`.
 
-The SSH server is Dropbear, which reads `~/.ssh/authorized_keys`. `ssh-copy-id` fails with
-"/etc/dropbear/authorized_keys: Permission denied" (for Dropbear it writes root's key file), so
-install a key like this instead:
-
-```sh
-ssh alakai_admin@<board-ip> "sh -c 'umask 077; mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys'" < ~/.ssh/id_rsa.pub
-```
+Install your SSH key with `ssh-copy-id alakai_admin@<board-ip>` (the SSH server is OpenSSH since
+v1.0.4; with the Dropbear server of earlier versions, `ssh-copy-id` failed with
+"/etc/dropbear/authorized_keys: Permission denied").
 
 > **Change both passwords** (`passwd`) before connecting the board to anything other than a lab
 > network.

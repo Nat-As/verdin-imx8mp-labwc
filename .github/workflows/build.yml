@@ -111,10 +111,10 @@ jobs:
                     rapidopenvx tim-vx tensorflow-lite tensorflow-lite-vx-delegate \
                     plymouth argos-boot-splash dotnet opencvsharp gpu-test opencv-cs-check \
                     temurin-jre rustdesk argos-remote argos-settings xdg-desktop-portal-wlr \
-                    pipewire wireplumber xdg-desktop-portal cage; do
+                    pipewire wireplumber xdg-desktop-portal cage openssh; do
             grep -qx "$pn" pn-buildlist || { echo "missing from build: $pn"; exit 1; }
           done
-          for pn in weston connman; do
+          for pn in weston connman dropbear; do
             if grep -qx "$pn" pn-buildlist; then echo "$pn must not be in the image"; exit 1; fi
           done
           # GPU renderers and OpenCL in the build configuration

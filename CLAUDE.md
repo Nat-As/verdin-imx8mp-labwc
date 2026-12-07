@@ -81,6 +81,11 @@ to it and to an on-demand **labwc** desktop of the admin user. Repository: https
   `Session.Activate` needs a polkit daemon, which the image does not have). No labwc on the touch
   screen (user decision, v1.0.3): labwc only runs as the admin's virtual desktop.
 - NetworkManager (connman removed, systemd-networkd/dnsmasq masked), BlueZ + Blueman.
+- SSH (v1.0.4): OpenSSH sshd (socket-activated) instead of Toradex's dropbear, via
+  `TASK_BASIC_SSHDAEMON` in `conf/layer.conf` + `IMAGE_FEATURES ssh-server-openssh`; drop-in
+  `/etc/ssh/sshd_config.d/10-argos.conf` (`PermitRootLogin no`, openssh bbappend). Why:
+  `ssh-copy-id` treats dropbear as root-only and writes `/etc/dropbear/authorized_keys`
+  (Permission denied for normal users).
 - Python 3.12 + numpy/scipy/pandas/matplotlib/OpenCV/PyQt6, Qt 6.11, dev tools, all kernel
   modules, Realtek out-of-tree `r8152` (preferred via depmod override).
 - GPU rendering (v0.2.0): wlroots is built with **only** the gles2 renderer (+ pixman) and three

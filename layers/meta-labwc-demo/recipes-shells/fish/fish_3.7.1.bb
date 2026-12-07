@@ -32,7 +32,7 @@ FILES:${PN} += " \
 RDEPENDS:${PN} = "ncurses-terminfo-base"
 RRECOMMENDS:${PN} = "ncurses-terminfo"
 
-# Register in /etc/shells so login daemons (dropbear, login) accept it
+# Register in /etc/shells so login daemons (sshd, login) accept it
 pkg_postinst:${PN} () {
     touch $D${sysconfdir}/shells
     grep -q "^${bindir}/fish$" $D${sysconfdir}/shells || echo "${bindir}/fish" >> $D${sysconfdir}/shells
