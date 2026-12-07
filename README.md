@@ -136,6 +136,17 @@ take a few minutes to an hour, depending on what changed.
 
 ## Screenshots
 
+![GPU Test app: rotating molecule](docs/screenshot-app-home.png)
+
+*The touch screen app (GPU Test, Avalonia) on the board: the molecule, rendered with OpenGL ES on
+the Vivante GC7000UL at 60 FPS, and the bottom navigation bar.*
+
+![GPU Test app: Settings > Display](docs/screenshot-app-display.png)
+
+*Settings > Display: backlight brightness and the display outputs (here the 7" touch display, HDMI
+off). Both captured on the board with `sudo argos-remote test kiosk`, through the same portal path
+RustDesk uses.*
+
 ![labwc admin desktop](docs/screenshot-qemu-boot.png)
 
 *The admin desktop (labwc, seen through the remote desktop): wallpaper and waybar panel.*
@@ -165,6 +176,14 @@ ssh alakai_admin@<board-ip>
 The hostname is `argos-<serial-number>` (for example `argos-15629353`), and mDNS is enabled, so
 `ssh argos_user@argos-<serial-number>.local` also works. The prefix is set with
 `LABWC_DEMO_HOSTNAME_PREFIX` in `layers/meta-labwc-demo/conf/layer.conf`.
+
+The SSH server is Dropbear, which reads `~/.ssh/authorized_keys`. `ssh-copy-id` fails with
+"/etc/dropbear/authorized_keys: Permission denied" (for Dropbear it writes root's key file), so
+install a key like this instead:
+
+```sh
+ssh alakai_admin@<board-ip> "sh -c 'umask 077; mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys'" < ~/.ssh/id_rsa.pub
+```
 
 > **Change both passwords** (`passwd`) before connecting the board to anything other than a lab
 > network.
