@@ -1,7 +1,7 @@
 SUMMARY = "Argos boot splash (Plymouth theme)"
 DESCRIPTION = "Plymouth two-step theme: the Alakai logo and a spinning red \
-starburst on black, shown from when the display comes up until the labwc \
-desktop is running (see labwc.service). Also shown at shutdown."
+starburst on black, shown from when the display comes up until the touch \
+screen kiosk is running (see kiosk.service). Also shown at shutdown."
 LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
 

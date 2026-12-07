@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Nat-As <42288915+Nat-As@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 12:38:17 -0500
+Subject: [PATCH] Pass the wl_display, not its address, to the signal handlers
+
+handle_signal() uses its data argument as the struct wl_display *, but it
+was registered with &server.wl_display. SIGINT/SIGTERM then called
+wl_display_terminate() on the wrong object, which aborted in libwayland
+(wl_display_terminate: Assertion 'ret >= 0 || errno == EAGAIN' failed)
+instead of ending Cage, e.g. on every systemctl stop.
+
+Upstream-Status: Pending
+---
+ cage.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/cage.c b/cage.c
+index 593142a..949b1fd 100644
+--- a/cage.c
++++ b/cage.c
+@@ -298,9 +298,9 @@ main(int argc, char *argv[])
+ 
+ 	struct wl_event_loop *event_loop = wl_display_get_event_loop(server.wl_display);
+ 	struct wl_event_source *sigint_source =
+-		wl_event_loop_add_signal(event_loop, SIGINT, handle_signal, &server.wl_display);
++		wl_event_loop_add_signal(event_loop, SIGINT, handle_signal, server.wl_display);
+ 	struct wl_event_source *sigterm_source =
+-		wl_event_loop_add_signal(event_loop, SIGTERM, handle_signal, &server.wl_display);
++		wl_event_loop_add_signal(event_loop, SIGTERM, handle_signal, server.wl_display);
+ 
+ 	server.backend = wlr_backend_autocreate(server.wl_display, &server.session);
+ 	if (!server.backend) {
+-- 
+2.34.1
+

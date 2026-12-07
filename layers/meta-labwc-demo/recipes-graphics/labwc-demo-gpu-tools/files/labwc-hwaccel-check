@@ -44,34 +44,35 @@ done
 ls /dev/dri/renderD* >/dev/null 2>&1 && PASS "render-node" "$(ls /dev/dri/renderD* | tr '\n' ' ')" \
     || FAIL "render-node" "no DRM render node (/dev/dri/renderD*)"
 
-# --- Compositor renderer --------------------------------------------------------
-state=$(cat /tmp/labwc-session-*/renderer 2>/dev/null | head -n1)
-created=$(journalctl -b -t labwc -o cat 2>/dev/null | grep -oE "Creating (GLES2|pixman) renderer" | tail -n1)
-if ! systemctl is-active -q labwc.service; then
-    WARN "renderer" "labwc.service is not running"
+# --- Compositor renderer (touch screen: Cage, kiosk.service) ----------------------
+state=$(cat /tmp/kiosk-session-*/renderer 2>/dev/null | head -n1)
+created=$(journalctl -b -t kiosk -o cat 2>/dev/null | grep -oE "Creating (GLES2|pixman) renderer" | tail -n1)
+if ! systemctl is-active -q kiosk.service; then
+    WARN "renderer" "kiosk.service (touch screen) is not running"
 elif [ -z "$state" ]; then
-    WARN "renderer" "unknown (no labwc-session state in /tmp)"
+    WARN "renderer" "unknown (no kiosk-session state in /tmp)"
 elif echo "$state" | grep -q pixman; then
-    failed=$(cat /tmp/labwc-session-*/failed 2>/dev/null | tr '\n' ' ')
-    WARN "renderer" "labwc uses software rendering (pixman: $state)${failed:+; failed strategies: $failed}"
+    failed=$(cat /tmp/kiosk-session-*/failed 2>/dev/null | tr '\n' ' ')
+    WARN "renderer" "the kiosk compositor uses software rendering (pixman: $state)${failed:+; failed strategies: $failed}"
 else
-    PASS "renderer" "labwc uses the GPU: strategy '$state'${created:+ ($created)}"
+    PASS "renderer" "the kiosk compositor (Cage) uses the GPU: strategy '$state'${created:+ ($created)}"
 fi
-failed=$(cat /tmp/labwc-session-*/failed 2>/dev/null | tr '\n' ' ')
+failed=$(cat /tmp/kiosk-session-*/failed 2>/dev/null | tr '\n' ' ')
 [ -n "$failed" ] && ! echo "$state" | grep -q pixman && INFO "renderer" "strategies that failed this boot: $failed"
 # OpenGL ES clients present through Vivante's wl_viv protocol, which exists only
-# when wlroots binds the display to EGL (patch 0003); the last labwc start counts
-bind=$(journalctl -b -t labwc -o cat 2>/dev/null | grep -oE "Creating (GLES2|pixman) renderer|Bound the Wayland display to EGL|eglBindWaylandDisplayWL failed|WLR_EGL_NO_BIND_DISPLAY set" | tail -n1)
+# when wlroots binds the display to EGL (patch 0003); the last compositor start
+# counts
+bind=$(journalctl -b -t kiosk -o cat 2>/dev/null | grep -oE "Creating (GLES2|pixman) renderer|Bound the Wayland display to EGL|eglBindWaylandDisplayWL failed|WLR_EGL_NO_BIND_DISPLAY set" | tail -n1)
 case $bind in
 "Bound the Wayland display to EGL") PASS "egl-bind" "Wayland display bound to EGL (wl_viv for OpenGL ES clients)" ;;
 "Creating pixman renderer"|"") ;;
 *) FAIL "egl-bind" "Wayland display not bound to EGL ($bind): OpenGL ES applications cannot open windows" ;;
 esac
 
-# --- OpenGL ES applications on the desktop ----------------------------------------
-# Runs GPU Test (an OpenGL ES client) for about 2 seconds in the running desktop,
-# as the desktop user, and glmark2 briefly; both open a window.
-desk_user=$(systemctl show -p User --value labwc.service 2>/dev/null)
+# --- OpenGL ES applications on the touch screen -----------------------------------
+# Runs GPU Test (an OpenGL ES client) for about 2 seconds in the running kiosk,
+# as the desktop user, and glmark2 briefly; both open a window over the app.
+desk_user=$(systemctl show -p User --value kiosk.service 2>/dev/null)
 run_in_desktop() {
     local uid rt sock
     uid=$(id -u "$desk_user" 2>/dev/null) || return 127
@@ -88,13 +89,13 @@ run_in_desktop() {
         return 125
     fi
 }
-if [ -n "$desk_user" ] && systemctl is-active -q labwc.service; then
+if [ -n "$desk_user" ] && systemctl is-active -q kiosk.service; then
     if have gpu-test; then
         out=$(timeout 60 bash -c "$(declare -f run_in_desktop); desk_user=$desk_user; run_in_desktop gpu-test --frames 120" 2>&1)
         rc=$?
         gl=$(echo "$out" | grep -m1 "gpu-test: OpenGL" | sed 's/^gpu-test: //')
         if [ $rc -eq 0 ] && [ -n "$gl" ]; then
-            PASS "gl-client" "OpenGL ES application window on the desktop: $gl"
+            PASS "gl-client" "OpenGL ES application window on the touch screen: $gl"
         elif [ $rc -eq 125 ]; then
             WARN "gl-client" "run as root (sudo) or as $desk_user to test an OpenGL ES window"
         else

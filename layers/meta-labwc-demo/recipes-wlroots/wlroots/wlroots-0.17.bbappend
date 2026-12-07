@@ -2,7 +2,8 @@
 # from imx-gpu-viv (libEGL/libGLESv2/libgbm) and fail loudly if it cannot be
 # found instead of silently producing a pixman-only wlroots. The pixman
 # renderer is always built and is used as the runtime fallback (see
-# labwc-session). The Vulkan renderer is not built: the Vivante Vulkan driver
+# kiosk-session; the kiosk compositor Cage and labwc both use this wlroots).
+# The Vulkan renderer is not built: the Vivante Vulkan driver
 # cannot render into the display buffers wlroots allocates (v0.1.x tests).
 # Patch 0003 binds the Wayland display to EGL (eglBindWaylandDisplayWL), which
 # provides Vivante's wl_viv protocol: without it every OpenGL ES client crashes.

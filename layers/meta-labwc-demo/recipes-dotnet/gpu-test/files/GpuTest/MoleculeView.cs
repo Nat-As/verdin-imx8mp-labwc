@@ -102,6 +102,14 @@ namespace GpuTest
             try
             {
                 renderer.Draw((uint)fb, w, h, t);
+                // Avalonia renders this control in its own GL context and
+                // then draws the texture in the window's context, after only
+                // a glFlush. OpenGL ES requires the producer to finish (or
+                // fence) before another context uses the texture; the
+                // Vivante driver does not wait by itself, so the window got
+                // the texture before the frame was drawn now and then: the
+                // molecule area went black for a few frames.
+                Gl.Finish();
             }
             catch (Exception e)
             {

@@ -1,8 +1,11 @@
-# System unit that starts labwc on tty1 as the unprivileged desktop user
-# (@DESKTOP_USER@, see LABWC_DEMO_DESKTOP_USER).
+# System unit of the touch screen: the Cage kiosk compositor with the GPU
+# Test app full screen (kiosk-session, kiosk-app) on tty1, as the
+# unprivileged desktop user (@DESKTOP_USER@, see LABWC_DEMO_DESKTOP_USER).
+# No desktop runs on the touch screen; the labwc desktop is the admin's
+# virtual desktop of the remote desktop (labwc-admin.service, a user unit).
 #
 # Seat/device access: seatd (seatd.service, socket group "video") opens the
-# DRM and input devices for the compositor via libseat, so labwc does not
+# DRM and input devices for the compositor via libseat, so Cage does not
 # need root. PAM (pam_systemd) still creates a logind session for the user,
 # which provides XDG_RUNTIME_DIR and the user D-Bus session bus.
 #
@@ -10,15 +13,15 @@
 # logind authorises Session.Activate via polkit, and the image ships no
 # polkit daemon (see meta-labwc-demo/recipes-core/seatd).
 #
-# Boot splash handoff (Plymouth, theme argos): labwc runs on tty1, the VT
-# Plymouth draws on, so there is no VT switch between splash and desktop.
+# Boot splash handoff (Plymouth, theme argos): Cage runs on tty1, the VT
+# Plymouth draws on, so there is no VT switch between splash and app.
 # Like GDM, it conflicts with plymouth-quit.service: instead of Plymouth
-# quitting (and clearing the screen) on its own, labwc-splash deactivates
-# Plymouth right before labwc starts (Plymouth releases the display, its last
-# frame stays visible) and quits it once labwc answers Wayland clients.
+# quitting (and clearing the screen) on its own, kiosk-splash deactivates
+# Plymouth right before Cage starts (Plymouth releases the display, its last
+# frame stays visible) and quits it once Cage answers Wayland clients.
 [Unit]
-Description=labwc Wayland compositor (autologin session for user @DESKTOP_USER@)
-Documentation=man:labwc(1) https://labwc.github.io/
+Description=Touch screen kiosk: Cage with the GPU Test app (user @DESKTOP_USER@)
+Documentation=man:cage(1) https://github.com/cage-kiosk/cage
 
 # Start after logins are permitted.
 Requires=systemd-user-sessions.service
@@ -43,7 +46,7 @@ Before=graphical.target
 # A virtual terminal is required.
 ConditionPathExists=/dev/tty0
 
-# Give up (and quit the boot splash) if labwc keeps failing.
+# Give up (and quit the boot splash) if the kiosk keeps failing.
 StartLimitIntervalSec=120
 StartLimitBurst=5
 
@@ -53,7 +56,7 @@ Environment=LIBSEAT_BACKEND=seatd
 # Start even when no keyboard/mouse/touchscreen is connected yet (wlroots
 # otherwise refuses to start); hotplugged input devices still work.
 Environment=WLR_LIBINPUT_NO_DEVICES=1
-EnvironmentFile=-/etc/default/labwc
+EnvironmentFile=-/etc/default/kiosk
 
 # Wait for the display (and GPU, if present) DRM devices, as Toradex's
 # weston.service does.
@@ -63,12 +66,12 @@ ExecStartPre=-/bin/sh -c "ls /dev/dri/by-path/*gpu* >/dev/null 2>&1 && /usr/bin/
 # bring tty1 to the foreground first ("+" = run as root). Then let Plymouth
 # release the display (see above).
 ExecStartPre=+/usr/bin/chvt 1
-ExecStartPre=-+/usr/libexec/labwc-demo/labwc-splash deactivate @DESKTOP_USER@
+ExecStartPre=-+/usr/libexec/kiosk/kiosk-splash deactivate @DESKTOP_USER@
 
-ExecStart=/usr/bin/labwc-session
+ExecStart=/usr/bin/kiosk-session
 
-# End the boot splash once the desktop is up (waits at most 60 s)
-ExecStartPost=-+/usr/libexec/labwc-demo/labwc-splash quit-when-ready @DESKTOP_USER@
+# End the boot splash once the compositor is up (waits at most 60 s)
+ExecStartPost=-+/usr/libexec/kiosk/kiosk-splash quit-when-ready @DESKTOP_USER@
 
 # Text console on tty2 when the session ends or fails (Ctrl+Alt+F2)
 ExecStopPost=+/usr/bin/chvt 2
@@ -78,7 +81,7 @@ Group=@DESKTOP_USER@
 WorkingDirectory=~
 
 # Full user session (XDG_RUNTIME_DIR, logind session, user D-Bus).
-PAMName=labwc-autologin
+PAMName=kiosk-autologin
 
 # A virtual terminal is needed. It is not reset, hung up or cleared: writing
 # to it would make the kernel's framebuffer console take over the display
@@ -93,14 +96,14 @@ StandardInput=tty-fail
 StandardOutput=journal
 StandardError=journal
 # The PAM session moves the processes into the user's session, so filter the
-# compositor log by identifier: journalctl -b -t labwc
-SyslogIdentifier=labwc
+# compositor and kiosk log by identifier: journalctl -b -t kiosk
+SyslogIdentifier=kiosk
 
 # Show up in 'w' and 'who'.
 UtmpIdentifier=tty1
 UtmpMode=user
 
-# Also restart after "Exit" from the menu; stop with: systemctl stop labwc
+# Restart when the compositor ends; stop with: systemctl stop kiosk
 Restart=always
 RestartSec=3
 

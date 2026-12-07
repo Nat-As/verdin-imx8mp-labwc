@@ -13,10 +13,12 @@
   argos-remote test SESSION [--click X Y]
       Check screen capture (and with --click, input) of SESSION through the
       portal, without a RustDesk client: saves the captured screen as
-      /tmp/argos-remote-test-SESSION.png (root or the session's user).
+      /tmp/argos-remote-test-SESSION.png (root or the session's user). Like
+      a connection, it starts the admin desktop if it is not running.
 
-Sessions: kiosk = the touch screen (desktop user, mirrored), admin = the
-unattended headless desktop of the admin user. Connect from a RustDesk
+Sessions: kiosk = the touch screen (the kiosk app, mirrored), admin = the
+unattended labwc desktop of the admin user on a virtual output, which
+starts with the first connection to it. Connect from a RustDesk
 client by ID, or by IP address and port with "direct IP access"
 (<board IP>:<port>). Settings: /etc/default/argos-remote.
 """
@@ -30,9 +32,13 @@ import sys
 
 SESSIONS = {
     "kiosk": {"user": "@DESKTOP_USER@", "description": "Touch screen (mirror)",
-              "port_var": "ARGOS_REMOTE_KIOSK_PORT", "port": 21118},
+              "port_var": "ARGOS_REMOTE_KIOSK_PORT", "port": 21118,
+              "unit": "argos-remote.service"},
     "admin": {"user": "@ADMIN_USER@", "description": "Admin desktop (unattended)",
-              "port_var": "ARGOS_REMOTE_ADMIN_PORT", "port": 21119},
+              "port_var": "ARGOS_REMOTE_ADMIN_PORT", "port": 21119,
+              "unit": "argos-remote-admin.service",
+              # labwc, started by the first connection (or at boot)
+              "desktop_unit": "labwc-admin.service"},
 }
 STATUS_DIR = "/run/argos-remote"
 PORTAL_TEST = "/usr/libexec/argos-remote/portal-test"
@@ -113,6 +119,12 @@ def session_info(name, conf):
         cdir = config_dir(pw)
         info["id"] = info["id"] or read_file(os.path.join(cdir, "id"))
         info["password"] = read_file(os.path.join(cdir, "password"))
+        if "desktop_unit" in spec:
+            try:
+                state = systemctl_user(name, "is-active", spec["desktop_unit"]).stdout.strip()
+            except (OSError, subprocess.SubprocessError):
+                state = ""
+            info["desktop"] = state or "unknown"
     return info
 
 
@@ -145,6 +157,11 @@ def print_info(infos, addrs, as_json):
         print(f"  RustDesk server: {'running' if s['running'] else 'not running'}")
         print(f"  ID:              {s['id'] or 'unknown (not started yet)'}")
         print(f"  Direct IP:       " + (", ".join(f"{a}:{s['port']}" for a in addrs) or f"<IP>:{s['port']}"))
+        if s.get("desktop"):
+            state = "running" if s["desktop"] == "active" else \
+                "starting" if s["desktop"] == "activating" else \
+                "not running (starts with the first connection)" if s["desktop"] == "inactive" else s["desktop"]
+            print(f"  Desktop (labwc): {state}")
         if s["password"] is not None:
             print(f"  Password:        {s['password']}")
         else:
@@ -196,7 +213,7 @@ def cmd_password(args):
     finally:
         os.umask(old_umask)
     # Applied by argos-remote-server when it (re)starts
-    systemctl_user(session, "try-restart", "argos-remote.service")
+    systemctl_user(session, "try-restart", SESSIONS[session]["unit"])
     info = session_info(session, defaults())
     info["password"] = value
     if as_json:
@@ -214,7 +231,7 @@ def cmd_restart(args):
         print(f"argos-remote: only root or {SESSIONS[args[0]]['user']} may restart this server",
               file=sys.stderr)
         return 1
-    r = systemctl_user(args[0], "restart", "argos-remote.service")
+    r = systemctl_user(args[0], "restart", SESSIONS[args[0]]["unit"])
     sys.stderr.write(r.stderr)
     return r.returncode
 

@@ -4,8 +4,8 @@
 //
 // Rendering goes into an own framebuffer with a depth buffer, multisampled
 // (4x) when the context supports it (OpenGL ES 3.0), and is then resolved
-// with a blit into the target framebuffer. The background stays transparent,
-// so that the window's (40 % opaque) background shows through.
+// with a blit into the target framebuffer. The frame is opaque: cleared with
+// the app's background colour, alpha 1.
 using System;
 using System.Text;
 
@@ -104,7 +104,8 @@ void main() {
                 Gl.BindFramebuffer(Gl.FRAMEBUFFER, target);
 
             Gl.Viewport(0, 0, w, h);
-            Gl.ClearColor(0f, 0f, 0f, 0f);
+            // The window background (AppTheme.Background, #121317), opaque
+            Gl.ClearColor(18 / 255f, 19 / 255f, 23 / 255f, 1f);
             Gl.Clear(Gl.COLOR_BUFFER_BIT | Gl.DEPTH_BUFFER_BIT);
 
             Gl.Enable(Gl.DEPTH_TEST);

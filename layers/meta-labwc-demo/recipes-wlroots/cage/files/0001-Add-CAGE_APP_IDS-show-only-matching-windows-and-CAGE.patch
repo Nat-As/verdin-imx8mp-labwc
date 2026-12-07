@@ -1,0 +1,131 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Nat-As <42288915+Nat-As@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 11:55:11 -0500
+Subject: [PATCH] Add CAGE_APP_IDS (show only matching windows) and CAGE_LOG
+
+CAGE_APP_IDS is a space-separated list of app_id patterns (fnmatch). When
+it is set, only toplevels whose app_id matches are mapped in the scene and
+focused; windows of other clients (e.g. helper windows of a remote desktop
+server running in the same session) can no longer cover the kiosk
+application.
+
+CAGE_LOG=info|debug raises the log level without a debug build.
+
+Upstream-Status: Inappropriate [labwc demo image specific]
+---
+ cage.c      |  9 +++++++++
+ xdg_shell.c | 48 ++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 57 insertions(+)
+
+diff --git a/cage.c b/cage.c
+index 3da875d..593142a 100644
+--- a/cage.c
++++ b/cage.c
+@@ -15,6 +15,7 @@
+ #include <signal.h>
+ #include <stdio.h>
+ #include <stdlib.h>
++#include <string.h>
+ #include <sys/wait.h>
+ #include <unistd.h>
+ #include <wayland-server-core.h>
+@@ -275,6 +276,14 @@ main(int argc, char *argv[])
+ 	wlr_log_init(WLR_ERROR, NULL);
+ #endif
+ 
++	/* CAGE_LOG=info|debug: more log output without a debug build */
++	const char *log_level = getenv("CAGE_LOG");
++	if (log_level != NULL && strcmp(log_level, "debug") == 0) {
++		wlr_log_init(WLR_DEBUG, NULL);
++	} else if (log_level != NULL && strcmp(log_level, "info") == 0) {
++		wlr_log_init(WLR_INFO, NULL);
++	}
++
+ 	/* Wayland requires XDG_RUNTIME_DIR to be set. */
+ 	if (!getenv("XDG_RUNTIME_DIR")) {
+ 		wlr_log(WLR_ERROR, "XDG_RUNTIME_DIR is not set in the environment");
+diff --git a/xdg_shell.c b/xdg_shell.c
+index 046dbd8..7efd69c 100644
+--- a/xdg_shell.c
++++ b/xdg_shell.c
+@@ -6,9 +6,13 @@
+  * See the LICENSE file accompanying this file.
+  */
+ 
++#define _POSIX_C_SOURCE 200809L
++
+ #include <assert.h>
++#include <fnmatch.h>
+ #include <stdbool.h>
+ #include <stdlib.h>
++#include <string.h>
+ #include <wayland-server-core.h>
+ #include <wlr/types/wlr_scene.h>
+ #include <wlr/types/wlr_xdg_shell.h>
+@@ -177,12 +181,49 @@ handle_xdg_shell_surface_request_fullscreen(struct wl_listener *listener, void *
+ 					xdg_shell_view->xdg_toplevel->requested.fullscreen);
+ }
+ 
++/*
++ * CAGE_APP_IDS: space-separated list of app_id patterns (fnmatch). If set,
++ * only toplevels whose app_id matches one of them are shown; the windows of
++ * other clients are never mapped in the scene, focused or given input, so
++ * they cannot cover the kiosk application.
++ */
++static bool
++app_id_allowed(const char *app_id)
++{
++	const char *patterns = getenv("CAGE_APP_IDS");
++	if (patterns == NULL || patterns[0] == '\0') {
++		return true;
++	}
++	if (app_id == NULL) {
++		return false;
++	}
++
++	char *list = strdup(patterns);
++	if (list == NULL) {
++		return true;
++	}
++	bool allowed = false;
++	char *saveptr = NULL;
++	for (char *p = strtok_r(list, " \t,", &saveptr); p != NULL; p = strtok_r(NULL, " \t,", &saveptr)) {
++		if (fnmatch(p, app_id, 0) == 0) {
++			allowed = true;
++			break;
++		}
++	}
++	free(list);
++	return allowed;
++}
++
+ static void
+ handle_xdg_shell_surface_unmap(struct wl_listener *listener, void *data)
+ {
+ 	struct cg_xdg_shell_view *xdg_shell_view = wl_container_of(listener, xdg_shell_view, unmap);
+ 	struct cg_view *view = &xdg_shell_view->view;
+ 
++	/* Not shown (CAGE_APP_IDS) */
++	if (view->wlr_surface == NULL) {
++		return;
++	}
+ 	view_unmap(view);
+ }
+ 
+@@ -192,6 +233,13 @@ handle_xdg_shell_surface_map(struct wl_listener *listener, void *data)
+ 	struct cg_xdg_shell_view *xdg_shell_view = wl_container_of(listener, xdg_shell_view, map);
+ 	struct cg_view *view = &xdg_shell_view->view;
+ 
++	const char *app_id = xdg_shell_view->xdg_toplevel->app_id;
++	if (!app_id_allowed(app_id)) {
++		wlr_log(WLR_INFO, "Not showing the window of app_id '%s' (not in CAGE_APP_IDS)",
++			app_id ? app_id : "");
++		return;
++	}
++
+ 	view_map(view, xdg_shell_view->xdg_toplevel->base->surface);
+ }
+ 
+-- 
+2.34.1
+

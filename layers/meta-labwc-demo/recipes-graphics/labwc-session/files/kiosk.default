@@ -1,0 +1,56 @@
+# Environment for kiosk.service, the touch screen (read by systemd, then by
+# kiosk-session and kiosk-app). The touch screen shows the GPU Test app full
+# screen in the Cage kiosk compositor, nothing else.
+# Apply changes with: sudo systemctl restart kiosk
+#
+# Output of the app and of the remote desktop mirror (default: the 7" panel
+# LVDS-1 if connected, otherwise the first other output). All other outputs
+# are turned off.
+#KIOSK_OUTPUT=HDMI-A-1
+#
+# Renderer: kiosk-session tries these renderer strategies in order and falls
+# back to the next one if the compositor crashes, hangs or logs renderer
+# errors during startup (see /usr/bin/kiosk-session):
+#   gles2-render  OpenGL ES 2 renderer on the GPU render node (default)
+#   gles2         OpenGL ES 2 renderer on the display device (as Weston does)
+#   pixman        software rendering on the CPU (slow, always works)
+# Default order:
+#KIOSK_RENDERERS="gles2-render gles2 pixman"
+# Check which one is in use with labwc-hwaccel-check, and which ones show a
+# picture with: sudo labwc-gpu-probe --kms
+#
+# Or force a single wlroots renderer (no fallback): gles2 or pixman.
+#WLR_RENDERER=pixman
+#
+# Seconds after startup during which a failure moves on to the next strategy
+#KIOSK_FALLBACK_WINDOW=20
+#
+# Seconds the compositor may take to start answering clients before the next
+# strategy is tried (protects against a GPU driver that hangs)
+#KIOSK_START_TIMEOUT=45
+#
+# Windows shown on the touch screen, by Wayland app_id (patterns; empty: all).
+# Others, like the RustDesk connection manager of the mirror, stay hidden.
+#KIOSK_APP_IDS="gpu-test com.github.glmark2.glmark2"
+#
+# Compositor log level in the journal (journalctl -t kiosk): info or debug
+#KIOSK_LOG=info
+
+# Seat backend (set by kiosk.service): seatd. logind needs polkit, which
+# this image does not ship.
+#LIBSEAT_BACKEND=seatd
+
+# Uncomment if the cursor is invisible or corrupted on your display.
+#WLR_NO_HARDWARE_CURSORS=1
+
+# DRM display device (default: detected, the card with display connectors)
+#WLR_DRM_DEVICES=/dev/dri/card1
+
+# Session locale (default en_US.UTF-8, the only locale in the image)
+#LANG=en_US.UTF-8
+
+# Frame rate limit of the app (default 60)
+#GPU_TEST_MAX_FPS=60
+
+# Keyboard layout of a keyboard plugged into the board
+#XKB_DEFAULT_LAYOUT=us

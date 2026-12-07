@@ -41,9 +41,9 @@ IMAGE_INSTALL += " \
     media-files \
 "
 
-# --- labwc desktop ------------------------------------------------------------
+# --- Touch screen kiosk and labwc admin desktop ---------------------------------
 # Boot splash (Plymouth, Alakai logo and spinner) from the moment the display
-# comes up until the desktop runs; see argos-boot-splash and labwc.service
+# comes up until the kiosk runs; see argos-boot-splash and kiosk.service
 IMAGE_INSTALL += " \
     plymouth \
     argos-boot-splash \
@@ -87,7 +87,7 @@ ROOTFS_POSTPROCESS_COMMAND += "disable_conflicting_services;"
 # the desktop or admin user (see "Logins" below).
 IMAGE_FEATURES += "ssh-server-dropbear"
 
-# Boot into the graphical target so labwc.service starts
+# Boot into the graphical target so kiosk.service starts
 SYSTEMD_DEFAULT_TARGET = "graphical.target"
 
 # --- Logins -------------------------------------------------------------------

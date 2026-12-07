@@ -1,16 +1,16 @@
 #!/bin/sh
-# Boot splash handoff between Plymouth and labwc, run as root by
-# labwc.service:
-#   labwc-splash deactivate USER       before labwc starts: Plymouth stops
+# Boot splash handoff between Plymouth and the kiosk compositor (Cage), run
+# as root by kiosk.service:
+#   kiosk-splash deactivate USER       before Cage starts: Plymouth stops
 #                                      drawing and releases the display (its
 #                                      last frame stays on screen)
-#   labwc-splash quit-when-ready USER  after labwc started: wait until
-#                                      labwc-session reports that labwc answers
+#   kiosk-splash quit-when-ready USER  after Cage started: wait until
+#                                      kiosk-session reports that it answers
 #                                      Wayland clients (at most 60 s), then
 #                                      end Plymouth, keeping the screen as is
 command -v plymouth >/dev/null 2>&1 || exit 0
 uid=$(id -u "$2" 2>/dev/null) || exit 0
-ready=/tmp/labwc-session-$uid/ready
+ready=/tmp/kiosk-session-$uid/ready
 
 case $1 in
 deactivate)

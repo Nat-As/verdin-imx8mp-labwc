@@ -26,13 +26,11 @@ jobs:
         run: |
           shellcheck --severity=warning setup.sh build.sh serve-tezi.sh build-qemu-test/run-kernel-build.sh
           shellcheck --severity=warning -s sh \
-            layers/meta-labwc-demo/recipes-graphics/labwc-session/files/labwc-session \
+            layers/meta-labwc-demo/recipes-graphics/labwc-session/files/kiosk-session \
+            layers/meta-labwc-demo/recipes-graphics/labwc-session/files/kiosk-app \
+            layers/meta-labwc-demo/recipes-graphics/labwc-session/files/kiosk-splash \
             layers/meta-labwc-demo/recipes-graphics/labwc-session/files/labwc-wayland.sh \
             layers/meta-labwc-demo/recipes-graphics/labwc-session/files/autostart \
-            layers/meta-labwc-demo/recipes-graphics/labwc-session/files/labwc-demo-outputs \
-            layers/meta-labwc-demo/recipes-graphics/labwc-session/files/labwc-splash \
-            layers/meta-labwc-demo/recipes-graphics/labwc-session/files/labwc-kiosk \
-            layers/meta-labwc-demo/recipes-graphics/labwc-session/files/autostart-kiosk \
             layers/meta-labwc-demo/recipes-graphics/labwc-session/files/autostart-admin \
             layers/meta-labwc-demo/recipes-remote/argos-remote/files/argos-remote-session \
             layers/meta-labwc-demo/recipes-dotnet/gpu-test/files/gpu-test.sh
@@ -48,7 +46,6 @@ jobs:
           xmllint --noout \
             layers/meta-labwc-demo/recipes-graphics/labwc-session/files/rc.xml \
             layers/meta-labwc-demo/recipes-graphics/labwc-session/files/menu.xml \
-            layers/meta-labwc-demo/recipes-graphics/labwc-session/files/rc-kiosk.xml \
             manifests/labwc-demo.xml
 
       - name: JSON (waybar config)
@@ -114,7 +111,7 @@ jobs:
                     rapidopenvx tim-vx tensorflow-lite tensorflow-lite-vx-delegate \
                     plymouth argos-boot-splash dotnet opencvsharp gpu-test opencv-cs-check \
                     temurin-jre rustdesk argos-remote argos-settings xdg-desktop-portal-wlr \
-                    pipewire wireplumber xdg-desktop-portal; do
+                    pipewire wireplumber xdg-desktop-portal cage; do
             grep -qx "$pn" pn-buildlist || { echo "missing from build: $pn"; exit 1; }
           done
           for pn in weston connman; do
@@ -125,6 +122,8 @@ jobs:
             || { echo "wlroots is not built with (only) the gles2 renderer"; exit 1; }
           bitbake -e xdg-desktop-portal-wlr | grep -E '^PV="0\.9\.0"' > /dev/null \
             || { echo "xdg-desktop-portal-wlr is not our 0.9.0 (RemoteDesktop)"; exit 1; }
+          bitbake -e cage | grep -E '^SRC_URI=.*0001-Add-CAGE_APP_IDS' > /dev/null \
+            || { echo "cage is missing the CAGE_APP_IDS patch (kiosk window filter)"; exit 1; }
           bitbake -e opencv | grep -E '^PACKAGECONFIG=.*\bopencl\b' > /dev/null \
             || { echo "opencv is not built with OpenCL"; exit 1; }
           echo "$(wc -l < pn-buildlist) recipes in the labwc-demo-image build"

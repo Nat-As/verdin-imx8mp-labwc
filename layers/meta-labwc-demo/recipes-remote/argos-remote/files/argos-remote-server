@@ -1,7 +1,10 @@
 #!/bin/bash
-# RustDesk server for one desktop session. Runs as the session's user from
-# argos-remote.service (systemd user unit), which argos-remote-session starts
-# from the labwc autostart with ARGOS_REMOTE_SESSION=kiosk|admin.
+# RustDesk server for one desktop. Runs as the desktop's user from a systemd
+# user unit with ARGOS_REMOTE_SESSION=kiosk|admin:
+#   kiosk  argos-remote.service of the desktop user, started by
+#          argos-remote-session from the touch screen kiosk (kiosk-app)
+#   admin  argos-remote-admin.service of the admin user, from boot; the admin
+#          desktop (labwc-admin.service) starts with the first connection
 #
 # RustDesk normally runs as a root service (rustdesk --service) that follows
 # logind's seat0 session and injects input with uinput. That cannot serve the
@@ -38,6 +41,14 @@ admin)
     port=${ARGOS_REMOTE_ADMIN_PORT:-21119}
     description="Admin desktop (unattended)"
     output=
+    # The desktop is not running yet: it starts on demand with the portal
+    # (labwc-admin.service, required by xdg-desktop-portal-wlr), on the
+    # admin user's first Wayland socket. RustDesk and the portal get its
+    # name in advance; the desktop's autostart sets the real one.
+    export WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-wayland-0}
+    export XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-labwc:wlroots} XDG_SESSION_TYPE=wayland
+    systemctl --user set-environment WAYLAND_DISPLAY="$WAYLAND_DISPLAY" \
+        XDG_CURRENT_DESKTOP="$XDG_CURRENT_DESKTOP" XDG_SESSION_TYPE=wayland
     ;;
 *)
     echo "argos-remote-server: ARGOS_REMOTE_SESSION must be kiosk or admin (got '$session')" >&2
@@ -50,6 +61,16 @@ log() { echo "argos-remote-server[$session]: $*"; }
 if [ -z "${WAYLAND_DISPLAY:-}" ]; then
     log "WAYLAND_DISPLAY is not set (start through argos-remote-session)"
     exit 1
+fi
+
+if [ "$session" = admin ]; then
+    case ${ARGOS_REMOTE_ADMIN_DESKTOP:-on-demand} in
+    boot)
+        log "starting the admin desktop now (ARGOS_REMOTE_ADMIN_DESKTOP=boot)"
+        systemctl --user --no-block start labwc-admin.service ;;
+    *)
+        log "the admin desktop starts with the first connection" ;;
+    esac
 fi
 
 config=${XDG_CONFIG_HOME:-$HOME/.config}

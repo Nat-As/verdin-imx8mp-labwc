@@ -16,7 +16,7 @@ namespace GpuTest.Pages.Settings
         private readonly StackPanel image = new StackPanel { Spacing = 4 }, kernel = new StackPanel { Spacing = 4 },
             hardware = new StackPanel { Spacing = 4 }, graphics = new StackPanel { Spacing = 4 },
             software = new StackPanel { Spacing = 4 };
-        private readonly TextBlock labwc = AppTheme.Value("..."), java = AppTheme.Value("..."), python = AppTheme.Value("...");
+        private readonly TextBlock cage = AppTheme.Value("..."), labwc = AppTheme.Value("..."), java = AppTheme.Value("..."), python = AppTheme.Value("...");
         private bool loaded;
 
         public AboutPanel() : base("About")
@@ -82,7 +82,8 @@ namespace GpuTest.Pages.Settings
             Rows(graphics,
                 ("GPU driver", GalcoreVersion()),
                 ("OpenGL ES", MoleculeView.GlDescription ?? "open the Home page once to detect"));
-            graphics.Children.Add(AppTheme.Row("Compositor", labwc));
+            graphics.Children.Add(AppTheme.Row("Touch screen", cage));
+            graphics.Children.Add(AppTheme.Row("Remote desktop", labwc));
 
             Rows(software,
                 (".NET", RuntimeInformation.FrameworkDescription),
@@ -94,8 +95,11 @@ namespace GpuTest.Pages.Settings
 
         private async Task LoadVersions()
         {
-            ShellResult r = await Shell.Run("labwc", "--version");
-            labwc.Text = r.Ok ? FirstLine(r.Output) : "-";
+            // Cage (kiosk compositor): "Cage version 0.1.5"
+            ShellResult r = await Shell.Run("cage", "-v");
+            cage.Text = r.Ok ? FirstLine(r.Output).Replace("Cage version", "Cage") + " (kiosk)" : "-";
+            r = await Shell.Run("labwc", "--version");
+            labwc.Text = r.Ok ? FirstLine(r.Output) + " (admin desktop)" : "-";
             r = await Shell.Run("java", "-version");
             // java prints its version on stderr: openjdk version "25.0.5" 2026-10-20 LTS
             java.Text = r.Ok ? FirstLine(r.Error.Length > 0 ? r.Error : r.Output) : "not installed";

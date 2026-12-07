@@ -3,8 +3,8 @@
 // the GPU). Pages above a navigation bar that is the same on every page
 // (design rule: Home, Menu, Book, Settings); an on-screen keyboard and
 // dialogs are drawn in the window. Home is the rotating molecule (OpenGL ES),
-// Settings the system settings. In the desktop session the window background
-// is 40 % opaque; with --kiosk the window fills the screen.
+// Settings the system settings. The window is opaque; with --kiosk it fills
+// the screen (the kiosk compositor, Cage, shows nothing else).
 using System;
 using System.Collections.Generic;
 using Avalonia;
@@ -71,11 +71,14 @@ namespace GpuTest
             this.options = options;
             Title = "GPU Test";
             FontSize = AppTheme.FontSize;
+            // Opaque: the compositor does not blend the window with what is
+            // behind it (and can skip drawing that)
+            TransparencyLevelHint = new[] { WindowTransparencyLevel.None };
+            Background = AppTheme.Brush(AppTheme.Background);
             if (options.Kiosk)
             {
                 WindowDecorations = WindowDecorations.None;
                 WindowState = WindowState.FullScreen;
-                Background = AppTheme.Brush(AppTheme.Background);
                 Opened += (_, _) => MoveToKioskOutput();
             }
             else
@@ -83,9 +86,6 @@ namespace GpuTest
                 Width = 900;
                 Height = 560;
                 WindowStartupLocation = WindowStartupLocation.CenterScreen;
-                // 40 % opaque background (the old GPU Test background colour)
-                TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
-                Background = new SolidColorBrush(Color.FromArgb(102, 18, 19, 23));
             }
 
             var root = new Grid { RowDefinitions = new RowDefinitions("*,Auto,Auto") };

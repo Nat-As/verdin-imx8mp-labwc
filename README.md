@@ -6,11 +6,12 @@
 [![license](https://img.shields.io/github/license/Nat-As/verdin-imx8mp-labwc?label=license)](LICENSE)
 
 A Yocto image, built from source on the Toradex BSP 7.7.0, that boots a **Verdin iMX8M Plus** on
-the **Mallow** carrier board straight into a **labwc** Wayland session. labwc runs directly
-on DRM/KMS, with no X11 or Xwayland, and renders on the GPU (OpenGL ES). The touch screen
-(**Toradex Capacitive Touch Display 7" DSI**, 1024x600) shows a full-screen **Avalonia app** with
-system settings (kiosk), or the labwc desktop; HDMI works too. With **RustDesk**, the touch screen
-can be mirrored, and an unattended desktop of the administrator runs in the background.
+the **Mallow** carrier board straight into a full-screen **Avalonia app** with system settings on
+the touch screen (**Toradex Capacitive Touch Display 7" DSI**, 1024x600; HDMI works too). The app
+runs in the **Cage** Wayland kiosk compositor directly on DRM/KMS, with no X11 or Xwayland,
+rendered on the GPU (OpenGL ES); nothing else is shown on the screen. With **RustDesk**, the touch
+screen can be mirrored, and the administrator gets an unattended **labwc** desktop on a virtual
+output, which starts with the first remote connection.
 
 The image includes the complete GPU, NPU and VPU stack of the i.MX 8M Plus (OpenGL ES, OpenCL,
 OpenVX, G2D, TensorFlow Lite with the NPU delegate, hardware video codecs), so it can be used as
@@ -31,10 +32,10 @@ OpenCV and Java applications.
 
 | | Included |
 |---|---|
-| Boot | Boot animation (Alakai logo, spinner and image version) from the moment the display comes up until the desktop is ready; no kernel or boot messages on the screen |
-| Touch screen | Kiosk: the **GPU Test** app full screen (Avalonia 12.1.4): rotating molecule (OpenGL ES) and **system settings** (network, display, date and time, remote desktop, system, build info) with an on-screen keyboard. Switchable to the desktop |
-| Desktop | labwc 0.7.1 (wlroots 0.17.2), GPU rendered (OpenGL ES), waybar panel, fuzzel launcher, foot terminal, swaybg wallpaper |
-| Remote desktop | **RustDesk 1.5.3**: mirror of the touch screen, and an unattended desktop of the admin user (headless labwc); direct IP access or by ID. xdg-desktop-portal-wlr 0.9.0 with RemoteDesktop, PipeWire |
+| Boot | Boot animation (Alakai logo, spinner and image version) from the moment the display comes up until the app starts; no kernel or boot messages on the screen |
+| Touch screen | Kiosk: the **GPU Test** app full screen (Avalonia 12.1.4) in the Cage kiosk compositor (wlroots 0.17.2, GPU rendered): rotating molecule (OpenGL ES) and **system settings** (network, display, date and time, remote desktop, system, build info) with an on-screen keyboard |
+| Remote desktop | **RustDesk 1.5.3**: mirror of the touch screen, and an unattended desktop of the admin user; direct IP access or by ID. xdg-desktop-portal-wlr 0.9.0 with RemoteDesktop, PipeWire |
+| Admin desktop | labwc 0.7.1 on a 1280x800 virtual output, started by the first RustDesk connection: waybar panel, fuzzel launcher, foot terminal, swaybg wallpaper |
 | GPU | Vivante GC7000UL: OpenGL ES, EGL/GBM, OpenCL, G2D (2D blitter), `clinfo`, `glmark2` (**GPU Benchmark** in the launcher), `gmem_info` |
 | NPU | 2.3 TOPS NPU: OpenVX with NN extensions, RapidOpenVX, TIM-VX, TensorFlow Lite 2.16 (C++ and Python `tflite_runtime`) with the VX delegate |
 | Video | Hantro VPU (H.264/H.265/VP9 decode, H.264/H.265 encode) with GStreamer plugins |
@@ -50,12 +51,12 @@ OpenCV and Java applications.
 
 ## Download and install
 
-**Release v1.0.2:**
-**[⬇ Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.2.tar](https://github.com/Nat-As/verdin-imx8mp-labwc/releases/download/v1.0.2/Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.2.tar)** (671 MB)
+**Release v1.0.3:**
+**[⬇ Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.3.tar](https://github.com/Nat-As/verdin-imx8mp-labwc/releases/download/v1.0.3/Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.3.tar)** (670 MB)
 
-SHA-256: `2ac590a7d2790d79c234a860d67b23f447430a1055cdf89947003e2f5609926d`
-([checksum file](https://github.com/Nat-As/verdin-imx8mp-labwc/releases/download/v1.0.2/Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.2.tar.sha256),
-[release notes](https://github.com/Nat-As/verdin-imx8mp-labwc/releases/tag/v1.0.2),
+SHA-256: `62906e2eb61f523130000635cce5a4878fb8d85619b9ee52da60f226d8ebc7f0`
+([checksum file](https://github.com/Nat-As/verdin-imx8mp-labwc/releases/download/v1.0.3/Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.3.tar.sha256),
+[release notes](https://github.com/Nat-As/verdin-imx8mp-labwc/releases/tag/v1.0.3),
 [all releases](https://github.com/Nat-As/verdin-imx8mp-labwc/releases))
 
 Install it with [Toradex Easy Installer](https://developer.toradex.com/easy-installer/toradex-easy-installer/) (Tezi):
@@ -63,17 +64,17 @@ Install it with [Toradex Easy Installer](https://developer.toradex.com/easy-inst
 1. Start the module in Tezi ([recovery mode](https://developer.toradex.com/hardware/hardware-resources/recovery-mode/imx-recovery-mode/)).
 2. Extract the tarball onto a FAT32 or ext4 formatted USB stick or SD card:
    ```sh
-   tar -xf Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.2.tar -C /media/<stick>/
+   tar -xf Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.3.tar -C /media/<stick>/
    ```
 3. Plug the stick into the Mallow board. Tezi lists **"Toradex Embedded Linux labwc Demo Image"**.
 4. Select it, click **Install**, accept the NXP EULA, and click **Reboot** when it finishes.
 
-The board boots into the labwc desktop on the 7" DSI display and the HDMI output. The Mallow device
-tree and the display overlays are selected automatically.
+The board boots into the touch screen app on the 7" DSI display (or on HDMI when the 7" display is
+not connected). The Mallow device tree and the display overlays are selected automatically.
 
 During boot the displays stay dark while the bootloader and the kernel start (about 3 seconds),
-then show the Alakai logo with a spinner until the desktop takes over. Boot messages go to the
-serial console (Mallow USB debug port) only.
+then show the Alakai logo with a spinner until the kiosk takes over; the app appears a few seconds
+later. Boot messages go to the serial console (Mallow USB debug port) only.
 
 ### Installing over the USB cable (no USB stick)
 
@@ -82,9 +83,9 @@ In recovery mode, Tezi also runs a network over the USB OTG cable (USB NCM/RNDIS
 image to Tezi over that link and announces it with Zeroconf, so Tezi lists it by itself:
 
 ```sh
-./serve-tezi.sh v1.0.2                      # release/v1.0.2/...Tezi_v1.0.2.tar
+./serve-tezi.sh v1.0.3                      # release/v1.0.3/...Tezi_v1.0.3.tar
 ./serve-tezi.sh build                       # the current build
-./serve-tezi.sh ~/Downloads/Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.2.tar
+./serve-tezi.sh ~/Downloads/Verdin-iMX8MP_labwc-Demo-Image-Tezi_v1.0.3.tar
 ```
 
 Then install it in Tezi as above; Ctrl+C stops the server when Tezi has finished. The script
@@ -129,15 +130,15 @@ Entries are Yocto package names, one per line. To find a package, search the
 separate setup step on the board. Python libraries that aren't packaged can be installed on the
 board with `pip3 install --user <name>`.
 
-Other customizations are in the `layers/meta-labwc-demo` layer (desktop configuration, wallpaper,
-users) and in `build/conf/local.conf` (display overlays, build settings). Rebuilds after a change
+Other customizations are in the `layers/meta-labwc-demo` layer (kiosk and desktop configuration,
+wallpaper, users) and in `build/conf/local.conf` (display overlays, build settings). Rebuilds after a change
 take a few minutes to an hour, depending on what changed.
 
 ## Screenshots
 
-![labwc desktop after boot](docs/screenshot-qemu-boot.png)
+![labwc admin desktop](docs/screenshot-qemu-boot.png)
 
-*The desktop after boot: wallpaper and waybar panel.*
+*The admin desktop (labwc, seen through the remote desktop): wallpaper and waybar panel.*
 
 ![launcher and terminal](docs/screenshot-headless.png)
 
@@ -147,8 +148,8 @@ take a few minutes to an hour, depending on what changed.
 
 | User | Password | Notes |
 |---|---|---|
-| `argos_user` | `argos_user` | Desktop user: the desktop runs as this user. Can power off and reboot. |
-| `alakai_admin` | `alakai_admin` | Administrator: use `sudo` for system tasks. |
+| `argos_user` | `argos_user` | Desktop user: the touch screen app runs as this user. Can power off and reboot. |
+| `alakai_admin` | `alakai_admin` | Administrator: use `sudo` for system tasks. Owns the remote admin desktop. |
 
 Direct `root` login is disabled. Run administrative commands as `alakai_admin` with `sudo`, or get a
 root shell with `sudo -i`. The login shell of the accounts is **fish**; run `bash` for a POSIX shell,
@@ -170,8 +171,9 @@ The hostname is `argos-<serial-number>` (for example `argos-15629353`), and mDNS
 
 ## Touch screen app
 
-After boot, the touch screen shows the **GPU Test** app full screen (the kiosk session). A bar at the
-bottom is the same on every page; from left to right:
+After boot, the touch screen shows the **GPU Test** app full screen, and nothing else: it runs in
+[Cage](https://github.com/cage-kiosk/cage), a Wayland compositor for a single full-screen app
+(`kiosk.service`). A bar at the bottom of the app is the same on every page; from left to right:
 
 | Button | Page |
 |---|---|
@@ -187,16 +189,18 @@ The settings:
 | Display | Brightness, connected outputs and modes |
 | Date & Time | System time, hardware clock (RTC), time zone, automatic time (NTP), set date and time, save to the RTC |
 | Remote Desktop | RustDesk IDs, ports and state, the touch screen's password (new random password) |
-| System | Host name, uptime, CPU temperature, memory, storage, touch screen mode (kiosk or desktop), reboot, power off |
-| About | Image version, OS, kernel, board model and serial number, BSP, build date, .NET, Avalonia, Java, GPU driver, CPU |
+| System | Host name, uptime, CPU temperature, memory, storage, reboot, power off |
+| About | Image version, OS, kernel, board model and serial number, BSP, build date, compositors, .NET, Avalonia, Java, GPU driver, CPU |
 
 Text fields open an on-screen keyboard. The app uses NetworkManager (`nmcli`) directly; time, time
-zone, host name and the screen mode go through `/usr/libexec/argos/argos-settings-helper` (sudo
-without password for the desktop and admin users, every argument is checked).
+zone and host name go through `/usr/libexec/argos/argos-settings-helper` (sudo without password for
+the desktop and admin users, every argument is checked).
 
-To show the labwc desktop on the touch screen instead, choose **Desktop** in Settings > System, or set
-`LABWC_DEMO_SESSION=desktop` in `/etc/default/labwc` and run `sudo systemctl restart labwc`. The
-GPU Test app is also in the desktop's launcher.
+The app shows on the 7" display (`LVDS-1`); when the 7" display is not connected, on the first
+other output (HDMI). The other outputs are turned off. `KIOSK_OUTPUT=HDMI-A-1` in
+`/etc/default/kiosk` picks the output; `sudo systemctl restart kiosk` restarts the touch screen. If
+the app exits, it is started again. Windows of other programs are not shown on the touch screen
+(only the app ids in `KIOSK_APP_IDS`).
 
 ## Remote desktop (RustDesk)
 
@@ -204,8 +208,13 @@ Two [RustDesk](https://rustdesk.com) servers run on the board, one per desktop:
 
 | Session | What you see | User | Direct IP port |
 |---|---|---|---|
-| `kiosk` | Mirror of the touch screen (the app or the desktop), with mouse and keyboard | `argos_user` | 21118 |
+| `kiosk` | Mirror of the touch screen (the app), with mouse and keyboard | `argos_user` | 21118 |
 | `admin` | Unattended desktop of the administrator (labwc on a 1280x800 virtual output, no display needed) | `alakai_admin` | 21119 |
+
+The admin desktop is not running after boot: the first connection to it starts labwc (about a
+second), and it then keeps running, with its open windows, until it is stopped or the board
+reboots. `ARGOS_REMOTE_ADMIN_DESKTOP=boot` in `/etc/default/argos-remote` starts it at boot
+instead. `sudo argos-remote info` shows whether it is running.
 
 Each server has its own RustDesk ID and permanent password, created on the first boot. Show them
 (over SSH, as the admin):
@@ -220,21 +229,24 @@ local network without any server), or the ID (through RustDesk's public servers,
 the password. Change a password with `sudo argos-remote password admin <new password>` (or
 `--random`); the touch screen's password can also be renewed in the app (Settings > Remote Desktop).
 
-`sudo argos-remote test admin` checks screen capture through the portal without a client and saves
-the captured screen to `/tmp/argos-remote-test-admin.png`. Settings (ports, frame rate, own RustDesk
+`sudo argos-remote test admin` checks screen capture through the portal without a client (and
+starts the admin desktop, like a connection) and saves the captured screen to
+`/tmp/argos-remote-test-admin.png`. Settings (ports, frame rate, own RustDesk
 server, turning a server off) are in `/etc/default/argos-remote`; the size of the admin desktop is in
 `/etc/default/labwc-admin`. Logs: `journalctl -t argos-remote`, `journalctl -t labwc-admin`, and
 RustDesk's own log in `~/.local/share/logs/RustDesk/server/` of the session's user.
 
 RustDesk normally runs as a root service that only serves the logged-in seat and injects input with
-uinput. Here each desktop has its own RustDesk process in the session, which captures the screen and
-injects input through the xdg-desktop-portal **RemoteDesktop** interface: xdg-desktop-portal-wlr 0.9.0
-with the RemoteDesktop support of its pull request #325 (wlr-screencopy, virtual pointer and
-keyboard), so the input goes to exactly that desktop. The admin desktop is rendered on the CPU.
+uinput. Here each desktop has its own RustDesk process in its user's session, which captures the
+screen and injects input through the xdg-desktop-portal **RemoteDesktop** interface:
+xdg-desktop-portal-wlr 0.9.0 with the RemoteDesktop support of its pull request #325
+(wlr-screencopy, virtual pointer and keyboard), so the input goes to exactly that desktop. The admin
+user's session runs from boot (systemd lingering); its portal requires the labwc desktop, which is
+why the first capture starts it. The admin desktop is rendered on the CPU.
 
-## Use the desktop
+## Use the admin desktop
 
-In the desktop session (touch screen in desktop mode, or the admin desktop over RustDesk):
+On the admin desktop (over RustDesk):
 
 | Action | How |
 |---|---|
@@ -247,11 +259,8 @@ In the desktop session (touch screen in desktop mode, or the admin desktop over 
 | Switch windows | **Alt+Tab** |
 | Power off / reboot | Power icon on the panel (left click: power off, right click: reboot) |
 
-The touchscreen is enabled (tap to select and click). A keyboard and mouse can be plugged in at any
-time.
-
-To start GUI programs over SSH, log in as `argos_user` while the desktop is running, then run them
-(for example `foot &`).
+To start GUI programs on it over SSH, log in as `alakai_admin` while the admin desktop is running,
+then run them (for example `foot &`).
 
 ### Python and Qt
 
@@ -260,7 +269,7 @@ python3 -c "import numpy, scipy, pandas, matplotlib, cv2; print(cv2.__version__)
 ```
 
 Plots from matplotlib and windows from PyQt6 or Qt 6 C++ programs open as Wayland windows on the
-desktop. tkinter is installed, but Tk is an X11 toolkit, so tkinter windows need an X server
+admin desktop. tkinter is installed, but Tk is an X11 toolkit, so tkinter windows need an X server
 (Xwayland), which this image doesn't run.
 
 ### GPU and NPU
@@ -272,8 +281,9 @@ touch, audio, RTC, Wi-Fi, Bluetooth, Ethernet), as `alakai_admin`:
 sudo labwc-hwaccel-check        # add -q to skip the NPU benchmark
 ```
 
-**Desktop renderer.** labwc tries these renderers in order and uses the first one that works;
-a renderer that crashes, hangs or reports errors during startup is skipped until the next reboot:
+**Touch screen renderer.** The kiosk compositor (Cage) tries these renderers in order and uses the
+first one that works; a renderer that crashes, hangs or reports errors during startup is skipped
+until the next reboot:
 
 | Strategy | Renderer |
 |---|---|
@@ -281,23 +291,24 @@ a renderer that crashes, hangs or reports errors during startup is skipped until
 | `gles2` | OpenGL ES 2 on the display device (the way Weston uses the GPU) |
 | `pixman` | Software rendering on the CPU (slow; last resort) |
 
-The renderer in use is shown by `labwc-hwaccel-check` and in the desktop log
-(`sudo journalctl -b -t labwc | grep -E "labwc-session|renderer"`). With the GPU
-renderers, the desktop provides the Vivante driver's own Wayland protocol (`wl_viv`, through
+The renderer in use is shown by `labwc-hwaccel-check` and in the touch screen log
+(`sudo journalctl -b -t kiosk | grep -E "kiosk-session|renderer"`). With the GPU
+renderers, the compositor provides the Vivante driver's own Wayland protocol (`wl_viv`, through
 `EGL_WL_bind_wayland_display`, as Weston does), which OpenGL ES applications need to show their
-windows; `labwc-hwaccel-check` reports it as `egl-bind`. The desktop does not use Vulkan (the NXP Vulkan driver cannot draw into the display
-buffers on this board); the Vulkan driver of the BSP is still installed for applications.
+windows; `labwc-hwaccel-check` reports it as `egl-bind`. The compositor does not use Vulkan (the NXP
+Vulkan driver cannot draw into the display buffers on this board); the Vulkan driver of the BSP is
+still installed for applications. The admin desktop (labwc) renders on the CPU.
 
 All GPU strategies wait for the GPU to finish each frame before it is shown. The Vivante driver
 doesn't give the display the fence it would need to wait by itself; without the wait, areas that
-are being redrawn (for example a running `htop`) can flash black. `LABWC_RENDER_FINISH=0` in
-`/etc/default/labwc` turns the wait off.
+are being redrawn can flash black. `KIOSK_RENDER_FINISH=0` in `/etc/default/kiosk` turns the wait
+off.
 
-`sudo labwc-gpu-probe` starts labwc once per renderer (off-screen, the desktop keeps running)
-with the GPU Test app as a client and prints which ones start, with a gdb backtrace for any crash.
-`sudo labwc-gpu-probe --kms` tests the renderers on the real displays: it shows a white terminal
-and the GPU Test molecule with each renderer and asks whether you saw them (the desktop is stopped
-for a few minutes).
+`sudo labwc-gpu-probe` starts labwc (the same wlroots) once per renderer (off-screen, the touch
+screen keeps running) with the GPU Test app as a client and prints which ones start, with a gdb
+backtrace for any crash. `sudo labwc-gpu-probe --kms` tests the renderers on the real displays: it
+shows a white terminal and the GPU Test molecule with each renderer and asks whether you saw them
+(the touch screen app is stopped for a few minutes).
 
 **NPU.** TensorFlow Lite models run on the NPU through the VX delegate
 (`/usr/lib/libvx_delegate.so`):
@@ -335,15 +346,16 @@ of the `video` group (the desktop user is) or as root.
 dotnet new console -o hello && cd hello && dotnet run
 ```
 
-**GPU Test** (the touch screen app, see [Touch screen app](#touch-screen-app); in the desktop's
-launcher, or `gpu-test`) is a C# app built with [Avalonia](https://avaloniaui.net) 12.1 (Fluent
-theme): a rotating cyclohexane molecule rendered with OpenGL ES on the GPU, with the measured frame
-rate in the top right corner, and the system settings. `gpu-test --kiosk` runs it full screen (the
-kiosk session does); as a desktop window it has a 40 % opaque background. It uses Avalonia's native Wayland backend (`Avalonia.Wayland`, `UseWayland()`), which
-renders the whole window with OpenGL ES through EGL, so no X server is needed and the UI stays
-hardware accelerated. The window runs at up to 60 FPS (`GPU_TEST_MAX_FPS=<n>`, `0` for no limit);
-`gpu-test --headless` measures the GPU without a window. **GPU Benchmark** in the launcher
-(`gpu-benchmark`) runs glmark2 in a window and keeps its terminal open with the score.
+**GPU Test** (the touch screen app, see [Touch screen app](#touch-screen-app), or `gpu-test`) is a
+C# app built with [Avalonia](https://avaloniaui.net) 12.1 (Fluent theme): a rotating cyclohexane
+molecule rendered with OpenGL ES on the GPU, with the measured frame rate in the top right corner,
+and the system settings. `gpu-test --kiosk` runs it full screen (the kiosk does). It uses Avalonia's
+native Wayland backend (`Avalonia.Wayland`, `UseWayland()`), which renders the whole window with
+OpenGL ES through EGL, so no X server is needed and the UI stays hardware accelerated. The window
+is opaque, and each molecule frame is finished on the GPU before Avalonia draws it into the window
+(the Vivante driver doesn't synchronize OpenGL contexts by itself). The window runs at up to 60 FPS (`GPU_TEST_MAX_FPS=<n>`, `0` for no limit);
+`gpu-test --headless` measures the GPU without a window. **GPU Benchmark** in the admin desktop's
+launcher (`gpu-benchmark`) runs glmark2 in a window and keeps its terminal open with the score.
 Both log to the journal: `journalctl -t gpu-test`, `journalctl -t glmark2`.
 
 **OpenCV from C#** uses [OpenCvSharp](https://github.com/shimat/opencvsharp) 4.6.0.20220608, the
@@ -368,54 +380,50 @@ with `java -jar app.jar` or `java -cp app.jar Main`. It is a runtime only, witho
 (`javac`, and `java Hello.java` source launching): build the JARs on the PC with any JDK up to 25.
 
 Java programs run headless (console, network and server applications, image processing with
-`java.awt.image`). AWT/Swing windows need an X server, and the desktop has no X11 or Xwayland.
+`java.awt.image`). AWT/Swing windows need an X server, and the image has no X11 or Xwayland.
 
 ### Configuration
 
 | What | Where |
 |---|---|
-| Keyboard shortcuts, window behaviour, menu, autostart, touchscreen | `/etc/xdg/labwc/` (per user: `~/.config/labwc/`) |
+| Touch screen (output, renderer order, shown windows, debug logging) | `/etc/default/kiosk` |
+| Admin desktop (resolution) | `/etc/default/labwc-admin`, `/etc/xdg/labwc-admin/` |
+| Admin desktop keyboard shortcuts, window behaviour, menu | `/etc/xdg/labwc/` (per user: `~/.config/labwc/`) |
 | Panel | `/etc/xdg/waybar/` (per user: `~/.config/waybar/`) |
 | Terminal and launcher | `/etc/xdg/foot/foot.ini`, `/etc/xdg/fuzzel/fuzzel.ini` |
 | fish | `/etc/fish/` (per user: `~/.config/fish/`) |
-| Session settings (kiosk or desktop, renderer order, debug logging) | `/etc/default/labwc` |
-| Kiosk session (app, window rules) | `/etc/xdg/labwc-kiosk/` |
-| Admin desktop (resolution, renderer) | `/etc/default/labwc-admin`, `/etc/xdg/labwc-admin/` |
-| Remote desktop (RustDesk ports, servers) | `/etc/default/argos-remote` |
+| Remote desktop (RustDesk ports, servers, admin desktop start) | `/etc/default/argos-remote` |
 | Display overlays | `/boot/overlays.txt` (reboot after a change) |
 | Boot splash | Theme `/usr/share/plymouth/themes/argos/`, settings `/etc/plymouth/plymouthd.conf` |
 
-After a desktop configuration change, select **Restart session** in the desktop menu, or run
-`sudo systemctl restart labwc` as `alakai_admin`.
+After a change, run `sudo systemctl restart kiosk` (touch screen) or
+`sudo systemctl --user -M alakai_admin@ restart labwc-admin` (admin desktop) as `alakai_admin`.
 
 ### Troubleshooting
 
 System commands below need `sudo`, so run them as `alakai_admin`.
 
-- **Show the desktop log:** `sudo journalctl -b -t labwc`
-- **GPU Test or GPU Benchmark shows no window:** check `journalctl -b -t gpu-test` and
-  `journalctl -b -t glmark2`, and check that the desktop runs the `gles2-render` renderer
-  (`sudo labwc-hwaccel-check` runs both apps and reports `gl-client` and `glmark2`).
-- **Black or garbled screen, or windows drawn wrong:** find a renderer that shows a picture with
-  `sudo labwc-gpu-probe --kms`, then set it in `/etc/default/labwc`, for example
-  `LABWC_RENDERERS="gles2-render pixman"` (or `WLR_RENDERER=pixman` for software rendering), and run
-  `sudo systemctl restart labwc`. Please report the probe output.
+- **Show the touch screen log:** `sudo journalctl -b -t kiosk -t gpu-test`; the admin desktop:
+  `sudo journalctl -b -t labwc-admin`
+- **The app shows no window:** check `journalctl -b -t gpu-test`, and check that the kiosk runs
+  the `gles2-render` renderer (`sudo labwc-hwaccel-check` runs GPU Test and glmark2 on the touch
+  screen and reports `gl-client` and `glmark2`).
+- **Black or garbled screen:** find a renderer that shows a picture with
+  `sudo labwc-gpu-probe --kms`, then set it in `/etc/default/kiosk`, for example
+  `KIOSK_RENDERERS="gles2-render pixman"` (or `WLR_RENDERER=pixman` for software rendering), and run
+  `sudo systemctl restart kiosk`. Please report the probe output.
 - **The 7" display stays dark:** `labwc-hwaccel-check` reports `touch FAIL` when the display does
   not answer on I2C (kernel log: `sn65dsi83 ... failed to lock PLL` and
   `ilitek_ts ... protocol init failed`). Check the display's FFC cable and power. While the display
-  is missing and HDMI is connected, the desktop turns the 7" output (`LVDS-1`) off so that windows
-  don't open on an invisible screen.
+  is missing, the app shows on HDMI.
 - **Wrong date and time after power-up:** the kernel log shows `rtc-ds1307 ... oscillator failed`
   when the Mallow board's RTC backup battery is missing or empty. The clock is set from the network
   (NTP) once the board is online; insert a coin cell to keep the time without power.
-- **Touch input lands in the wrong place with HDMI also connected:** touch is mapped to the 7"
-  display (output `LVDS-1`). Check the output names with `wlr-randr` and adjust
-  `<touch mapToOutput="..."/>` in `/etc/xdg/labwc/rc.xml`.
 - **Using the Toradex DSI-to-HDMI adapter instead of the 7" display:** in `/boot/overlays.txt`, replace
   `verdin-imx8mp_panel-cap-touch-7inch-dsi_overlay.dtbo` with
   `verdin-imx8mp_dsi-to-hdmi_overlay.dtbo` and reboot.
 - **Text console:** press **Ctrl+Alt+F2** for a login prompt (**Ctrl+Alt+F1** returns to the
-  desktop), or stop the desktop with `sudo systemctl stop labwc`, which switches to it.
+  app), or stop the touch screen with `sudo systemctl stop kiosk`, which switches to it.
 - **See the boot messages on the screen / boot without the splash:** on the board, run
   `sudo fw_setenv tdxargs "loglevel=7 plymouth.enable=0 console=tty1"` and reboot; remove it again
   with `sudo fw_setenv tdxargs`. The full kernel log is always available with `dmesg`, and on the

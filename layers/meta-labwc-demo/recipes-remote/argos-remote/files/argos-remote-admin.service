@@ -1,0 +1,28 @@
+# RustDesk server of the admin user's (@ADMIN_USER@) unattended desktop:
+# runs from boot in the admin user's user manager (lingering), without the
+# desktop. The desktop (labwc-admin.service) starts with the first screen
+# capture through the portal, i.e. the first RustDesk connection (drop-in
+# xdg-desktop-portal-wlr.service.d/argos-admin-desktop.conf). Disable with
+# ARGOS_REMOTE_ADMIN=0 in /etc/default/argos-remote. Log:
+#   journalctl -b -t argos-remote, RustDesk's own log in
+#   ~@ADMIN_USER@/.local/share/logs/RustDesk/server/
+[Unit]
+Description=RustDesk remote desktop server of the admin desktop (%u, argos-remote)
+Documentation=https://rustdesk.com/docs/
+ConditionUser=@ADMIN_USER@
+Wants=pipewire.socket wireplumber.service
+After=pipewire.socket wireplumber.service
+
+[Service]
+Type=simple
+ExecCondition=/bin/sh -c '. /etc/default/argos-remote 2>/dev/null; [ "$${ARGOS_REMOTE_ADMIN:-1}" = 1 ]'
+Environment=ARGOS_REMOTE_SESSION=admin
+ExecStart=/usr/libexec/argos-remote/argos-remote-server
+SyslogIdentifier=argos-remote
+Restart=always
+RestartSec=5
+# RustDesk starts helper processes (tray, connection manager); stop them too
+KillMode=control-group
+
+[Install]
+WantedBy=default.target

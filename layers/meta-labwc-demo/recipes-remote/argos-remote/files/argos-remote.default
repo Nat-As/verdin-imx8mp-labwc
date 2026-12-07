@@ -1,13 +1,18 @@
 # Remote desktop (RustDesk) of the labwc demo image, see argos-remote(1):
-#   kiosk  the touch screen session (desktop user), mirrored
-#   admin  the unattended headless desktop of the admin user
-# Apply changes by restarting the sessions:
-#   sudo systemctl restart labwc labwc-admin
-# Show IDs, ports and passwords: sudo argos-remote info
+#   kiosk  the touch screen (the app in the Cage kiosk), mirrored
+#   admin  the unattended labwc desktop of the admin user on a virtual output
+# Apply changes by restarting the servers:
+#   sudo argos-remote restart kiosk; sudo argos-remote restart admin
+# (or reboot). Show IDs, ports and passwords: sudo argos-remote info
 
 # Enable (1) or disable (0) the RustDesk server per session
 ARGOS_REMOTE_KIOSK=1
 ARGOS_REMOTE_ADMIN=1
+
+# When the admin desktop (labwc, labwc-admin.service) starts:
+#   on-demand  with the first remote desktop connection to it (default)
+#   boot       at boot, so that it is ready before the first connection
+ARGOS_REMOTE_ADMIN_DESKTOP=on-demand
 
 # Direct IP access ports (RustDesk client: connect to <board IP>:<port>)
 ARGOS_REMOTE_KIOSK_PORT=21118

@@ -1,14 +1,17 @@
 #!/bin/sh
-# Start the remote desktop server of a labwc session. Called from the labwc
-# autostart of the kiosk (touch screen) and admin (headless) sessions:
+# Start the remote desktop server of the touch screen (the mirror). Called by
+# the kiosk (kiosk-app) once Cage runs:
 #
-#   argos-remote-session kiosk|admin [OUTPUT]
+#   argos-remote-session kiosk [OUTPUT]
 #
-# OUTPUT: the output to capture (kiosk: the one the app is on); default the
-# first output. Passes the session environment to the user's systemd
-# instance, where the portals (D-Bus activated), PipeWire and RustDesk
+# OUTPUT: the output to capture (the one the app is on); default the first
+# output. Passes the session environment to the user's systemd instance,
+# where the portals (D-Bus activated), PipeWire and RustDesk
 # (argos-remote.service) run, and (re)starts them for this compositor.
-# Disabled per session in /etc/default/argos-remote.
+# Disabled with ARGOS_REMOTE_KIOSK=0 in /etc/default/argos-remote.
+#
+# The admin desktop's server runs from boot instead
+# (argos-remote-admin.service of the admin user).
 session=$1
 output=${2:-}
 
@@ -16,8 +19,10 @@ output=${2:-}
 [ -r /etc/default/argos-remote ] && . /etc/default/argos-remote
 case $session in
 kiosk) enabled=${ARGOS_REMOTE_KIOSK:-1} ;;
-admin) enabled=${ARGOS_REMOTE_ADMIN:-1} ;;
-*) echo "usage: argos-remote-session kiosk|admin [OUTPUT]" >&2; exit 2 ;;
+admin)
+    echo "argos-remote-session: the admin desktop's server starts at boot (argos-remote-admin.service)" >&2
+    exit 0 ;;
+*) echo "usage: argos-remote-session kiosk [OUTPUT]" >&2; exit 2 ;;
 esac
 
 log() { echo "argos-remote-session: $*"; }
@@ -29,7 +34,7 @@ if [ "$enabled" != 1 ]; then
 fi
 
 export ARGOS_REMOTE_SESSION=$session ARGOS_REMOTE_OUTPUT=$output
-export XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-labwc:wlroots}
+export XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-wlroots}
 systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP \
     XDG_SESSION_TYPE ARGOS_REMOTE_SESSION ARGOS_REMOTE_OUTPUT || {
     log "no systemd user instance; remote desktop not started"

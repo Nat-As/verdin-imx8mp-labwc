@@ -1,0 +1,114 @@
+#!/bin/sh
+# The touch screen kiosk, run by Cage (kiosk-session) as its only client:
+# picks the screen, starts the remote desktop mirror of it and runs the GPU
+# Test app full screen, restarting it when it exits. Cage ends when this
+# script ends. Log: journalctl -t kiosk (the app: journalctl -t gpu-test)
+#
+#   kiosk-app            run the kiosk (loop)
+#   kiosk-app --output   print the output the app and the mirror use
+#
+# The screen is the 7" touch panel (LVDS-1), or the first other output (HDMI)
+# if the panel is not connected; KIOSK_OUTPUT in /etc/default/kiosk picks
+# one. All other outputs are turned off: the app covers the whole output
+# layout of Cage, and touch input maps onto it.
+
+PANEL_OUTPUT=${KIOSK_PANEL_OUTPUT:-LVDS-1}
+# The panel sits behind a DSI-to-LVDS bridge with a fixed-mode panel driver,
+# which always reports "connected". Its touch controller (ILI2132, I2C bus 1,
+# address 0x41) tells whether the display is there: if its driver did not
+# bind, the display is absent.
+PANEL_TOUCH=${KIOSK_PANEL_TOUCH:-/sys/bus/i2c/devices/1-0041}
+
+log() { echo "kiosk-app: $*"; }
+
+# Output names, one per line
+outputs() {
+    wlr-randr 2>/dev/null | awk '/^[^ \t]/ { print $1 }'
+}
+
+panel_present() {
+    # Touch controller not in the device tree (overlay disabled): can't tell
+    [ -e "$PANEL_TOUCH" ] || return 0
+    [ -e "$PANEL_TOUCH/driver" ]
+}
+
+kiosk_output() {
+    all=$(outputs)
+    if [ -n "${KIOSK_OUTPUT:-}" ] && echo "$all" | grep -qx "$KIOSK_OUTPUT"; then
+        echo "$KIOSK_OUTPUT"
+        return
+    fi
+    if echo "$all" | grep -qx "$PANEL_OUTPUT" && panel_present; then
+        echo "$PANEL_OUTPUT"
+        return
+    fi
+    # First output that is not the (absent) panel, else whatever there is
+    first=$(echo "$all" | grep -vx "$PANEL_OUTPUT" | head -n1)
+    echo "${first:-$(echo "$all" | head -n1)}"
+}
+
+if [ "${1:-}" = --output ]; then
+    kiosk_output
+    exit 0
+fi
+
+# Turn off all enabled outputs except $1
+only_output() {
+    wlr-randr 2>/dev/null | awk -v keep="$1" '
+        /^[^ \t]/ { name = $1 }
+        /^[ \t]+Enabled: yes/ { if (name != keep) print name }' |
+    while read -r o; do
+        log "turning off output $o"
+        wlr-randr --output "$o" --off
+    done
+}
+
+output=$(kiosk_output)
+if [ -n "$output" ]; then
+    wlr-randr --output "$output" --on >/dev/null 2>&1
+    only_output "$output"
+fi
+
+# Every 5 s: Cage adds a monitor plugged in later to its layout, which would
+# stretch the app over both, so turn such outputs off again. And end the
+# kiosk when the compositor is gone: Cage waits for this script to exit
+# before it exits itself (e.g. when kiosk.service stops).
+main=$$
+(
+    gone=0
+    while sleep 5; do
+        if wlr-randr >/dev/null 2>&1; then
+            gone=0
+            [ -n "$output" ] && only_output "$output"
+        else
+            gone=$((gone + 1))
+            if [ "$gone" -ge 2 ]; then
+                log "the compositor is gone, ending the kiosk"
+                kill -TERM "$main" 2>/dev/null
+                exit 0
+            fi
+        fi
+    done
+) &
+ARGOS_KIOSK_OUTPUT=$output
+export ARGOS_KIOSK_OUTPUT
+log "app on output ${output:-(default)}"
+
+# Remote desktop: mirror of this screen (argos-remote)
+if command -v argos-remote-session >/dev/null 2>&1; then
+    systemd-cat -t argos-remote argos-remote-session kiosk "$output"
+fi
+
+# The app; if it keeps exiting right away, wait longer between restarts
+while :; do
+    start=$(date +%s)
+    systemd-cat -t gpu-test gpu-test --kiosk
+    rc=$?
+    ran=$(( $(date +%s) - start ))
+    log "gpu-test --kiosk ended (exit code $rc) after ${ran}s, restarting"
+    if [ "$ran" -lt 10 ]; then
+        sleep 10
+    else
+        sleep 1
+    fi
+done

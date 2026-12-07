@@ -1,7 +1,8 @@
 # CLAUDE.md
 
 Yocto image for the **Toradex Verdin iMX8M Plus** on the **Mallow** carrier board that boots into
-a **labwc** Wayland desktop. Repository: https://github.com/Nat-As/verdin-imx8mp-labwc
+a full-screen Avalonia app (GPU Test) in the **Cage** kiosk compositor, with RustDesk remote access
+to it and to an on-demand **labwc** desktop of the admin user. Repository: https://github.com/Nat-As/verdin-imx8mp-labwc
 
 ## Rules (always follow)
 
@@ -61,6 +62,8 @@ a **labwc** Wayland desktop. Repository: https://github.com/Nat-As/verdin-imx8mp
 | `layers/meta-labwc-demo/scripts/nuget-inc.py` | Generate a recipe's pinned NuGet `SRC_URI` `.inc` from a host restore |
 | `config/image-packages.conf`, `config/python-packages.conf` | Software lists (included from `build/conf/local.conf`) |
 | `layers/meta-labwc-demo/recipes-remote/` | RustDesk binary recipe and `argos-remote` (per-session RustDesk servers, CLI, portal self-test) |
+| `layers/meta-labwc-demo/recipes-graphics/labwc-session/` | Touch screen kiosk (`kiosk.service`, `kiosk-session`, `kiosk-app`, Cage) and the admin's labwc desktop (user unit `labwc-admin.service`) |
+| `layers/meta-labwc-demo/recipes-wlroots/cage/` | Cage bbappend: 0001 `CAGE_APP_IDS` (only the kiosk app's windows are shown) + `CAGE_LOG`; 0002 signal handler fix (upstream registered `&server.wl_display`, so SIGTERM aborted in `wl_display_terminate`) |
 | `config/release.conf` | Image version `LABWC_DEMO_VERSION` (boot animation title, `/etc/argos-release`) |
 | `docs/logos/` | Logos of the stack for the README (white tiles, readable in light and dark themes) |
 | `build/conf/local.conf` | MACHINE, EULA, threads, Fortran toolchain, display overlays (7" DSI + HDMI) |
@@ -73,19 +76,22 @@ a **labwc** Wayland desktop. Repository: https://github.com/Nat-As/verdin-imx8mp
 
 - Accounts: desktop user `argos_user` (autologin session, no general sudo, NOPASSWD power off/reboot),
   admin `alakai_admin` (full sudo). Root login is disabled (no `debug-tweaks`). Shell: fish.
-- labwc runs from `labwc.service` as the desktop user; seat via **seatd** (logind's
-  `Session.Activate` needs a polkit daemon, which the image does not have).
+- Touch screen (v1.0.3): `kiosk.service` runs **Cage** (meta-wayland `cage_git`, wlroots 0.17, so
+  our wlroots patches apply) as the desktop user via `kiosk-session`; seat via **seatd** (logind's
+  `Session.Activate` needs a polkit daemon, which the image does not have). No labwc on the touch
+  screen (user decision, v1.0.3): labwc only runs as the admin's virtual desktop.
 - NetworkManager (connman removed, systemd-networkd/dnsmasq masked), BlueZ + Blueman.
 - Python 3.12 + numpy/scipy/pandas/matplotlib/OpenCV/PyQt6, Qt 6.11, dev tools, all kernel
   modules, Realtek out-of-tree `r8152` (preferred via depmod override).
 - GPU rendering (v0.2.0): wlroots is built with **only** the gles2 renderer (+ pixman) and three
   patches (`recipes-wlroots/wlroots/files/`, 0003 below): 0001 `WLR_EGL_SKIP_DEVICE` (EGL GBM platform instead
   of the EGL device lookup: stock wlroots segfaults in Vivante's `eglQueryDevicesEXT()`,
-  gdb-confirmed) and 0002 `WLR_RENDERER_FINISH` (glFinish per frame, set by labwc-session; fixes
-  black flashes in redrawn areas: Vivante gives no implicit-sync fence). `labwc-session` tries the
-  strategies in `LABWC_RENDERERS` (default `gles2-render gles2 pixman`) and falls back on a crash,
-  renderer errors in the first 20 s or no client response in 45 s; state in
-  `/tmp/labwc-session-<uid>/`. It also forces a UTF-8 `LANG` (systemd gives `C`).
+  gdb-confirmed) and 0002 `WLR_RENDERER_FINISH` (glFinish per frame, set by kiosk-session; fixes
+  black flashes in redrawn areas: Vivante gives no implicit-sync fence). `kiosk-session` (was
+  labwc-session until v1.0.2) tries the strategies in `KIOSK_RENDERERS` (default `gles2-render
+  gles2 pixman`, `/etc/default/kiosk`) and falls back on a crash, renderer errors in the first
+  20 s or no client response in 45 s; state in `/tmp/kiosk-session-<uid>/`. It also forces a
+  UTF-8 `LANG` (systemd gives `C`).
 - Vulkan was removed in v0.2.0 (v0.1.0-v0.1.4 history): the Vivante VSI Vulkan driver writes
   images in imported (GBM/DMA-BUF) memory in its own tiled layout, so every wlroots Vulkan mode
   showed a black or scrambled screen; only Vulkan-allocated exported buffers worked. Don't
@@ -107,10 +113,10 @@ a **labwc** Wayland desktop. Repository: https://github.com/Nat-As/verdin-imx8mp
   from the wallpaper + 30 red starburst spinner frames). Kernel fragment `display-builtin.cfg`
   builds DSIM/sn65dsi83/panel-lvds/pwm-bl/pwm-imx27/HDMI PHY in (display ready before userspace
   instead of ~6.5 s) and sets fbcon deferred takeover. `u-boot-distro-boot` bbappend: no
-  `console=tty1`, `quiet loglevel=3 logo.nologo`. labwc runs on **tty1** (Plymouth's VT; no
+  `console=tty1`, `quiet loglevel=3 logo.nologo`. Cage runs on **tty1** (Plymouth's VT; no
   TTYReset/VHangup/VTDisallocate, which would make fbcon take over), conflicts with
-  plymouth-quit/getty@tty1; `labwc-splash` deactivates Plymouth before labwc and quits it
-  (`--retain-splash`) when labwc-session writes `/tmp/labwc-session-<uid>/ready`. U-Boot has no
+  plymouth-quit/getty@tty1; `kiosk-splash` deactivates Plymouth before Cage and quits it
+  (`--retain-splash`) when kiosk-session writes `/tmp/kiosk-session-<uid>/ready`. U-Boot has no
   video support for this board (no LCDIFv3/DSIM/SN65DSI83 drivers): dark until the kernel.
 - .NET (v0.1.4): own recipe `recipes-devtools/dotnet/dotnet_10.0.403.bb` (.NET 10 LTS binary SDK,
   runtime 10.0.14; based on meta-mono's, which only has 8.0.7; target: runtime + `dotnet-dev`
@@ -123,7 +129,10 @@ a **labwc** Wayland desktop. Repository: https://github.com/Nat-As/verdin-imx8mp
   `UseWayland()`, opt-in since 12.1; EGL + OpenGL ES, `GlProfiles` forced to GLES 3.0/2.0 because
   on Mesa Avalonia picks desktop GL 4.x, where our GLSL ES shaders crash). Molecule in an
   `OpenGlControlBase` (`MoleculeRenderer`: own 4x MSAA FBO + depth, blit-resolved into Avalonia's
-  FBO, transparent clear), Avalonia text overlay, window background 40 % opaque. Avalonia's
+  FBO, opaque clear in the background colour), Avalonia text overlay, opaque window
+  (`TransparencyLevel None`, v1.0.3). `glFinish()` after each molecule frame (v1.0.3): Avalonia's
+  `OpenGlControlBase` only glFlushes its own context before the window's context samples the
+  texture; on Vivante that showed black molecule frames now and then (user report on v1.0.2). Avalonia's
   Wayland render loop doesn't wait for the display (thousands of FPS on Mesa), so a pacer thread
   requests frames at `GPU_TEST_MAX_FPS` (default 60). `GPU_TEST_DMABUF=1` sets
   `UseDmabufSwapchain` (default off: wl_egl_window, the path proven on Vivante). `--headless`
@@ -143,26 +152,42 @@ a **labwc** Wayland desktop. Repository: https://github.com/Nat-As/verdin-imx8mp
   symlinked into `/usr/bin`, `JAVA_HOME` via `/etc/profile.d/java.sh` and
   `/etc/fish/conf.d/java.fish`. LTS chosen over the newest feature release (27). Bundles its own
   libfreetype (`EXCLUDE_FROM_SHLIBS`); AWT/Swing need X11, which the desktop doesn't have.
-- Sessions (v1.0.2): `labwc-session` reads `LABWC_DEMO_SESSION` (`/etc/default/labwc`, default
-  `kiosk`): `kiosk` = `labwc -C /etc/xdg/labwc-kiosk` (autostart runs `labwc-kiosk`: picks the
-  output, LVDS-1 if enabled else the first, starts the remote mirror, loops `gpu-test --kiosk`
-  via `systemd-cat -t gpu-test`), `desktop` = the old desktop, `admin` = `labwc-admin.service`
-  (alakai_admin, PAM session without seat/VT, `WLR_BACKENDS=headless`, pixman,
-  `/etc/xdg/labwc-admin`, 1280x800 via wlr-randr `--custom-mode`).
+- Sessions (v1.0.3; v1.0.2 had a labwc kiosk config and a kiosk/desktop switch, removed):
+  touch screen = `kiosk.service` -> `kiosk-session` -> `cage -d -s -- kiosk-app` (log `-t kiosk`).
+  `kiosk-app` (Cage's only client; Cage exits when it ends) picks the output (`KIOSK_OUTPUT`, else
+  LVDS-1 if the touch controller 1-0041 has a driver, else the first other output), turns all
+  other outputs off (and again every 5 s: Cage stretches the view over hot-plugged outputs),
+  starts the mirror (`argos-remote-session kiosk OUTPUT`) and loops `gpu-test --kiosk`
+  (`-t gpu-test`). Cage on SIGTERM only `waitpid()`s its client (no kill), so kiosk-session's
+  stop trap also kills Cage's children and exits 0 (a non-zero exit fails the unit, and
+  `OnFailure=plymouth-quit` then cancels a restart job), and kiosk-app ends itself when
+  `wlr-randr` fails twice. `CAGE_APP_IDS` (`KIOSK_APP_IDS`, default `gpu-test com.github.glmark2.glmark2`)
+  hides other windows: RustDesk's runner `gtk_widget_show()`s its CM window before Dart hides it.
+  Admin desktop = **user** unit `labwc-admin.service` (ConditionUser admin, Type=notify, the
+  autostart imports WAYLAND_DISPLAY and runs `systemd-notify --ready`; headless, pixman,
+  `/etc/xdg/labwc-admin`, 1280x800), started **on demand**: drop-in
+  `xdg-desktop-portal-wlr.service.d/argos-admin-desktop.conf` Requires/After it (skipped for
+  other users), so the first portal capture starts it (user request: labwc only when a remote
+  session starts); `ARGOS_REMOTE_ADMIN_DESKTOP=boot` starts it at boot. Caveat: RustDesk calls the
+  portal with 1 s D-Bus timeouts (`get_portal`), so the activation chain (portal, xdpw, labwc)
+  must be up within about 2 s (the `version` call may time out harmlessly, `CreateSession` waits
+  queued); a login error there fails the first connection.
 - **Avalonia Application design rule** (user): the GPU Test app (`recipes-dotnet/gpu-test`) has a
   persistent bottom nav bar on every page, left to right Home (molecule), Hamburger (unused),
   Book (unused), Gear (Settings). Settings = Network/Display/Date & Time/Remote Desktop/System/
   About, touch-first with an in-app on-screen keyboard (Fluent theme). Code-only UI in `Pages/`,
   `Ui/`, `Services/`. Privileged settings via `recipes-core/argos-settings`
   (`/usr/libexec/argos/argos-settings-helper`, sudo NOPASSWD for desktop+admin users, strict
-  argument checks: time-set, ntp, timezone, rtc-read/sync, hostname, session-mode, reboot,
-  poweroff); NetworkManager directly with nmcli (`auth-polkit=false`); backlight writable by
+  argument checks: time-set, ntp, timezone, rtc-read/sync, hostname, reboot, poweroff); NetworkManager directly with nmcli (`auth-polkit=false`); backlight writable by
   group video (udev rule). UI checked on the host with an Avalonia.Headless screenshot harness
   (scratchpad only, not shipped).
-- Remote desktop (v1.0.2): `recipes-remote/rustdesk` (1.5.3 aarch64 .deb, binary, no root
-  service) + `recipes-remote/argos-remote`. One RustDesk per session as systemd **user** unit
-  `argos-remote.service` (`argos-remote-session kiosk|admin [OUTPUT]` from the autostart imports
-  WAYLAND_DISPLAY etc. into the user manager): `rustdesk --quick_support --server` with
+- Remote desktop (v1.0.2, v1.0.3): `recipes-remote/rustdesk` (1.5.3 aarch64 .deb, binary, no root
+  service) + `recipes-remote/argos-remote`. One RustDesk per session as systemd **user** unit:
+  kiosk `argos-remote.service` (`argos-remote-session kiosk [OUTPUT]` from kiosk-app imports
+  WAYLAND_DISPLAY etc. into the user manager), admin `argos-remote-admin.service` (from boot: the
+  admin user lingers, `/var/lib/systemd/linger/<admin>`; enabled in the global user
+  default.target.wants with ConditionUser; the server `set-environment`s WAYLAND_DISPLAY=wayland-0
+  and XDG_CURRENT_DESKTOP for the portal before the desktop exists): `rustdesk --quick_support --server` with
   `RUSTDESK_FORCED_DISPLAY_SERVER=wayland`. Why: RustDesk's root `--service` follows logind seat0
   only and injects with uinput; with `argv[1]=="--server"` the server picks uinput input, and
   `is_server_running()` greps `ps` for "rustdesk --server"; `--quick_support` (Windows-only,
@@ -178,7 +203,8 @@ a **labwc** Wayland desktop. Repository: https://github.com/Nat-As/verdin-imx8mp
   squashed) + bundled ext-image-copy-capture XMLs (BSP wayland-protocols 1.32). meta-freescale
   sets `COMPATIBLE_HOST:pn-xdg-desktop-portal-wlr:imxgpu = "(null)"` (claims libgbm lacks
   `gbm_bo_create_with_modifiers2`; this BSP's has it): overridden in the recipe. labwc 0.7.1 has
-  wlr-screencopy, virtual pointer/keyboard. `chooser_type=none` + `output_name` (written per
+  wlr-screencopy, virtual pointer/keyboard; so has Cage (plus xdg-output and output management for
+  wlr-randr). `chooser_type=none` + `output_name` (written per
   session to `~/.config/xdg-desktop-portal-wlr/config`).
 - PipeWire: meta-freescale `PACKAGECONFIG:remove:mx8-nxp-bsp = "gstreamer"` (a `:remove` can't be
   undone), so `recipes-multimedia/pipewire` bbappend neutralises the `gstreamer` flag and adds
@@ -187,8 +213,8 @@ a **labwc** Wayland desktop. Repository: https://github.com/Nat-As/verdin-imx8mp
   (`LABWC_DEMO_HOSTNAME_PREFIX` in layer.conf).
 - DRM on hardware: `card0`/`renderD128` = Vivante (galcore, no connectors), `card1` = imx-drm
   (HDMI-A-1, LVDS-1 via the DSI-to-LVDS bridge of the 7" display). The 7" panel output always
-  reports connected; `labwc-demo-outputs` turns it off when the touch controller (I2C 1-0041)
-  is absent.
+  reports connected; `kiosk-app` uses another output when the touch controller (I2C 1-0041)
+  has no driver.
 - Diagnostics on target: `labwc-hwaccel-check` (PASS/WARN/FAIL per item) and `labwc-gpu-probe`
   (`--kms` for the real display), from `recipes-graphics/labwc-demo-gpu-tools`.
 - GPU/NPU compute: OpenCL, OpenVX + libnn-imx, RapidOpenVX, G2D, TIM-VX, TensorFlow Lite 2.16 +
@@ -202,7 +228,8 @@ a **labwc** Wayland desktop. Repository: https://github.com/Nat-As/verdin-imx8mp
   move it there. Logs can contain board details (serial numbers, addresses): never commit or
   upload them.
 
-- Desktop log on target: `journalctl -b -t labwc` (not `-u labwc`).
+- Logs on target: touch screen `journalctl -b -t kiosk -t gpu-test` (not `-u kiosk`), admin desktop
+  `-t labwc-admin`, remote desktop `-t argos-remote`.
 - QEMU test extras: `EXTRA_CMDS=<file>` (root commands, output in diag.txt), `PULL_FILES="<guest
   paths>"` (copied back over the serial console with base64). No RustDesk client is available on
   the host; `argos-remote test <session> [--click X Y]` exercises the same portal path.

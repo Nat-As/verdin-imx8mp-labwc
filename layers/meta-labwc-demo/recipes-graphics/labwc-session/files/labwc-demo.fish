@@ -6,8 +6,8 @@ if not set -q LANG; and not set -q LC_ALL
     set -gx LANG en_US.UTF-8
 end
 
-# Shells of the desktop user (e.g. over SSH) can start GUI programs in the
-# running labwc session.
+# Shells (e.g. over SSH) can start GUI programs in the user's running
+# compositor (desktop user: the kiosk; admin user: the virtual desktop).
 if not set -q WAYLAND_DISPLAY; and set -q XDG_RUNTIME_DIR; and test -S "$XDG_RUNTIME_DIR/wayland-0"
     set -gx WAYLAND_DISPLAY wayland-0
 end

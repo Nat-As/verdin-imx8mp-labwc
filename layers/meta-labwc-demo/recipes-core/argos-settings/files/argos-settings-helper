@@ -16,8 +16,6 @@
 #   rtc-sync                         save the system time to the RTC
 #   hostname NAME                    static host name (RFC 1123 label, persists:
 #                                    set-hostname only names an unnamed board)
-#   session-mode kiosk|desktop       display session (LABWC_DEMO_SESSION in
-#                                    /etc/default/labwc), restarts labwc
 #   reboot | poweroff                restart / switch off the board
 #
 # Exit codes: 0 done, 1 failed, 2 usage error or rejected argument.
@@ -26,12 +24,11 @@ PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 umask 022
 
-LABWC_DEFAULTS=/etc/default/labwc
 ZONEINFO=/usr/share/zoneinfo
 
 usage() {
 	echo "usage: argos-settings-helper time-set 'YYYY-MM-DD HH:MM:SS' | ntp on|off | timezone ZONE |" \
-		"rtc-read | rtc-sync | hostname NAME | session-mode kiosk|desktop | reboot | poweroff" >&2
+		"rtc-read | rtc-sync | hostname NAME | reboot | poweroff" >&2
 	exit 2
 }
 
@@ -99,32 +96,6 @@ hostname)
 	re='^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$'
 	[[ $1 =~ $re ]] || reject "invalid host name '$1' (1-63 letters, digits, hyphens)"
 	hostnamectl set-hostname "$1" || fail "could not set the host name"
-	;;
-session-mode)
-	nargs $# 1
-	case "$1" in
-	kiosk | desktop) mode=$1 ;;
-	*) reject "expected kiosk or desktop" ;;
-	esac
-	tmp=$(mktemp "$LABWC_DEFAULTS.XXXXXX") || fail "could not write $LABWC_DEFAULTS"
-	if [ -f "$LABWC_DEFAULTS" ] && grep -q '^LABWC_DEMO_SESSION=' "$LABWC_DEFAULTS"; then
-		sed "s/^LABWC_DEMO_SESSION=.*/LABWC_DEMO_SESSION=$mode/" "$LABWC_DEFAULTS" >"$tmp"
-	else
-		{
-			[ -f "$LABWC_DEFAULTS" ] && cat "$LABWC_DEFAULTS"
-			echo "LABWC_DEMO_SESSION=$mode"
-		} >"$tmp"
-	fi || {
-		rm -f "$tmp"
-		fail "could not write $LABWC_DEFAULTS"
-	}
-	chmod 0644 "$tmp" && mv "$tmp" "$LABWC_DEFAULTS" || {
-		rm -f "$tmp"
-		fail "could not write $LABWC_DEFAULTS"
-	}
-	# Restart the display session after this command has answered (the
-	# caller is a client of that session)
-	systemctl --no-block restart labwc.service || fail "could not restart labwc.service"
 	;;
 reboot)
 	nargs $# 0

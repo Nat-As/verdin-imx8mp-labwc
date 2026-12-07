@@ -5,19 +5,21 @@
 # printed.
 #
 #   sudo labwc-gpu-probe                 headless test of all strategies (the
-#                                        desktop keeps running)
+#                                        touch screen keeps running)
 #   sudo labwc-gpu-probe --kms           test on the real displays: stops the
-#                                        desktop, shows the test windows with
-#                                        each strategy, asks whether they were
-#                                        visible, then restarts the desktop
+#                                        touch screen kiosk, shows the test
+#                                        windows with each strategy, asks
+#                                        whether they were visible, then
+#                                        restarts the kiosk
 #   sudo labwc-gpu-probe gles2 pixman    test only these strategies
 #
-# Strategies are the ones of labwc-session (/etc/default/labwc):
+# Strategies are the ones of kiosk-session (/etc/default/kiosk; the kiosk
+# compositor, Cage, uses the same wlroots):
 #   gles2-render gles2 gles2-device pixman
 # Logs: /tmp/labwc-gpu-probe-<time>/
 set -u
 
-usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 KMS=0
 SECONDS_PER_TEST=${SECONDS_PER_TEST:-8}
@@ -62,23 +64,23 @@ restart_desktop=0
 cleanup() {
     rm -rf "$runtime" "$cfg"
     if [ "$restart_desktop" = 1 ]; then
-        echo "Restarting the desktop (labwc.service)"
-        systemctl start labwc.service
+        echo "Restarting the touch screen kiosk (kiosk.service)"
+        systemctl start kiosk.service
     fi
 }
 trap cleanup EXIT
 
 if [ "$KMS" = 1 ]; then
-    if systemctl is-active -q labwc.service; then
-        echo "Stopping the desktop (labwc.service) for the test"
-        systemctl stop labwc.service
+    if systemctl is-active -q kiosk.service; then
+        echo "Stopping the touch screen kiosk (kiosk.service) for the test"
+        systemctl stop kiosk.service
         restart_desktop=1
         sleep 1
     fi
     chvt 7 2>/dev/null
 fi
 
-# Same strategies as labwc-session (GPU strategies wait for the GPU after
+# Same strategies as kiosk-session (GPU strategies wait for the GPU after
 # each frame, WLR_RENDERER_FINISH=1)
 strategy_env() {
     local finish=" WLR_RENDERER_FINISH=1"

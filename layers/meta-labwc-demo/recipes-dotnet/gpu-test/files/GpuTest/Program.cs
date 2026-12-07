@@ -1,7 +1,7 @@
 // GPU Test: renders a slowly rotating cyclohexane molecule (C6H12, chair
 // conformation, ball-and-stick) with OpenGL ES in an Avalonia window (native
-// Wayland backend, GPU rendered, 40 % opaque background) and shows the
-// measured frame rate in the top right corner.
+// Wayland backend, GPU rendered, opaque) and shows the measured frame rate in
+// the top right corner.
 //
 //   gpu-test [--kiosk] [--frames N] [--headless [--snapshot FILE.ppm]]
 //
@@ -203,8 +203,7 @@ namespace GpuTest
             return true;
         }
 
-        // Binary PPM of the current frame (top row first); the transparent
-        // background is drawn in the window's colour
+        // Binary PPM of the current frame (top row first; the frame is opaque)
         private static void SaveSnapshot(string path, int w, int h)
         {
             var rgba = new byte[w * h * 4];
@@ -214,15 +213,11 @@ namespace GpuTest
             byte[] header = Encoding.ASCII.GetBytes($"P6\n{w} {h}\n255\n");
             f.Write(header, 0, header.Length);
             var row = new byte[w * 3];
-            byte[] bg = { 18, 19, 23 };
             for (int y = h - 1; y >= 0; y--)
             {
                 for (int x = 0; x < w; x++)
-                {
-                    int a = rgba[(y * w + x) * 4 + 3];
                     for (int c = 0; c < 3; c++)
-                        row[x * 3 + c] = (byte)Math.Min(255, rgba[(y * w + x) * 4 + c] + bg[c] * (255 - a) / 255);
-                }
+                        row[x * 3 + c] = rgba[(y * w + x) * 4 + c];
                 f.Write(row, 0, row.Length);
             }
             Console.WriteLine($"gpu-test: saved {w}x{h} frame to {path}");

@@ -1,8 +1,7 @@
 SUMMARY = "System settings helper of the Avalonia application"
 DESCRIPTION = "The privileged part of the Settings page of the Avalonia \
 application (gpu-test): a helper that sets the time, time zone, NTP, \
-hardware clock, host name and display session (kiosk or desktop) and \
-reboots or powers off, run with sudo without password by the desktop and \
+hardware clock and host name and reboots or powers off, run with sudo without password by the desktop and \
 admin users (arguments are validated). A udev rule lets the video group set \
 the display backlight brightness."
 LICENSE = "MIT"

@@ -1,46 +1,43 @@
-# Unattended desktop of the admin user (@ADMIN_USER@): labwc on a virtual
-# (headless) output, no display or input devices, used through the remote
-# desktop (RustDesk, argos-remote). Runs in parallel with the touch screen
-# session (labwc.service). See /etc/default/labwc-admin.
+# The admin user's (@ADMIN_USER@) unattended labwc desktop on a virtual
+# (headless) output, used only through the remote desktop (RustDesk,
+# argos-remote). The only place labwc runs: the touch screen shows the kiosk
+# app (kiosk.service, Cage).
 #
-# Like labwc.service, PAM (pam_systemd) creates a logind session, which
-# provides XDG_RUNTIME_DIR and the user's systemd instance and D-Bus session
-# bus (portals, PipeWire, the RustDesk server). No seat or VT is needed.
-# Disable with: sudo systemctl disable --now labwc-admin
+# A systemd user unit of the admin user's user manager, which runs from boot
+# (lingering, see argos-remote). It is not started at boot but on demand:
+# xdg-desktop-portal-wlr requires it (drop-in argos-admin-desktop.conf), so
+# the first screen capture through the portal, i.e. the first RustDesk
+# connection to the admin desktop, starts it. It keeps running afterwards
+# (open windows stay open) until it is stopped or the board reboots.
+# ARGOS_REMOTE_ADMIN_DESKTOP=boot in /etc/default/argos-remote starts it at
+# boot instead.
+#
+# State, as root:  systemctl --user -M @ADMIN_USER@@ status labwc-admin
+# Log:             journalctl -b -t labwc-admin
 [Unit]
-Description=labwc unattended desktop of the admin user @ADMIN_USER@ (headless, remote desktop)
+Description=labwc unattended desktop of %u (virtual output, remote desktop)
 Documentation=man:labwc(1)
-
-Requires=systemd-user-sessions.service
-After=systemd-user-sessions.service
+ConditionUser=@ADMIN_USER@
 Wants=dbus.socket
-After=dbus.socket systemd-logind.service
-
-StartLimitIntervalSec=120
-StartLimitBurst=5
+After=dbus.socket
 
 [Service]
-Type=simple
-Environment=LABWC_DEMO_SESSION=admin
-# Rendered on the CPU: it is only seen through the remote desktop, and the
-# GPU stays with the touch screen. Override in /etc/default/labwc-admin.
-Environment=LABWC_RENDERERS=pixman
+# Ready once the autostart has set up the output (systemd-notify)
+Type=notify
+NotifyAccess=all
+# No display or input devices, no seat. Rendered on the CPU: it is only seen
+# through the remote desktop, and the GPU stays with the touch screen.
+Environment=WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
+Environment=WLR_RENDERER=pixman
+Environment=XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=labwc:wlroots
+Environment=GDK_BACKEND=wayland QT_QPA_PLATFORM=wayland SDL_VIDEODRIVER=wayland
+Environment=LANG=en_US.UTF-8
 EnvironmentFile=-/etc/default/labwc-admin
-ExecStart=/usr/bin/labwc-session
-
-User=@ADMIN_USER@
-Group=@ADMIN_USER@
-WorkingDirectory=~
-PAMName=labwc-autologin
-
-StandardInput=null
-StandardOutput=journal
-StandardError=journal
-# journalctl -b -t labwc-admin
+# Set in the user manager for the portal (argos-remote-server); labwc creates
+# the socket and sets it for its clients itself
+UnsetEnvironment=WAYLAND_DISPLAY
+ExecStart=/usr/bin/labwc -V -C /etc/xdg/labwc-admin
+TimeoutStartSec=60
 SyslogIdentifier=labwc-admin
-
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=graphical.target
+Restart=on-failure
+RestartSec=3

@@ -1,10 +1,14 @@
 #!/bin/sh
-# labwc session launcher used by labwc.service.
+# Touch screen session launcher used by kiosk.service: runs the Cage kiosk
+# compositor with the kiosk app (/usr/libexec/kiosk/kiosk-app: the GPU Test
+# app full screen and the remote desktop mirror of the screen). Nothing else
+# is drawn on the touch screen: no desktop, panel or wallpaper. The labwc
+# desktop only runs as the admin's virtual desktop (labwc-admin.service).
 #
 # Renderer selection
 # ------------------
-# labwc (wlroots) is started with the renderer strategies listed in
-# LABWC_RENDERERS (/etc/default/labwc), in order, until one works:
+# Cage (wlroots) is started with the renderer strategies listed in
+# KIOSK_RENDERERS (/etc/default/kiosk), in order, until one works:
 #
 #   gles2-render  GLES2 renderer on the GPU render node (/dev/dri/renderD128,
 #                 Vivante); the default.
@@ -16,38 +20,44 @@
 #                 only for diagnosis)
 #   pixman        CPU software rendering (always works, slow)
 #
-# A strategy fails if labwc exits with an error, or logs renderer errors,
-# within LABWC_FALLBACK_WINDOW seconds, or if it does not answer Wayland
-# clients within LABWC_START_TIMEOUT seconds (a hanging GPU driver). A
-# strategy that crashes labwc (signal) later is skipped until the next reboot
-# as well. Setting WLR_RENDERER skips this and uses that renderer only.
+# A strategy fails if the compositor exits with an error, or logs renderer
+# errors, within KIOSK_FALLBACK_WINDOW seconds, or if it does not answer
+# Wayland clients within KIOSK_START_TIMEOUT seconds (a hanging GPU driver).
+# A strategy that crashes the compositor (signal) later is skipped until the
+# next reboot as well. Setting WLR_RENDERER skips this and uses that renderer
+# only.
 #
 # GPU strategies wait for the GPU to finish each frame before it is shown
 # (WLR_RENDERER_FINISH=1): the Vivante driver does not provide the implicit
 # fence that would make the display wait, so without it parts of the screen
-# that are being redrawn can flash black. Disable with LABWC_RENDER_FINISH=0.
+# that are being redrawn can flash black. Disable with KIOSK_RENDER_FINISH=0.
 #
-# The strategy in use is written to /tmp/labwc-session-<uid>/renderer
+# The strategy in use is written to /tmp/kiosk-session-<uid>/renderer
 # (shown by labwc-hwaccel-check); every attempt is logged to the journal
-# (journalctl -b -t labwc).
+# (journalctl -b -t kiosk).
 
-LABWC_RENDERERS=${LABWC_RENDERERS:-"gles2-render gles2 pixman"}
-LABWC_FALLBACK_WINDOW=${LABWC_FALLBACK_WINDOW:-20}
-LABWC_START_TIMEOUT=${LABWC_START_TIMEOUT:-45}
-LABWC_RENDER_FINISH=${LABWC_RENDER_FINISH:-1}
+KIOSK_RENDERERS=${KIOSK_RENDERERS:-"gles2-render gles2 pixman"}
+KIOSK_FALLBACK_WINDOW=${KIOSK_FALLBACK_WINDOW:-20}
+KIOSK_START_TIMEOUT=${KIOSK_START_TIMEOUT:-45}
+KIOSK_RENDER_FINISH=${KIOSK_RENDER_FINISH:-1}
 # Renderer error lines within the window that make a strategy fail
-LABWC_RENDER_ERROR_LIMIT=${LABWC_RENDER_ERROR_LIMIT:-5}
-# Extra labwc arguments. Default -V (info level) so the journal shows which
-# renderer wlroots created; use -d for full debug output.
-LABWC_ARGS=${LABWC_ARGS--V}
+KIOSK_RENDER_ERROR_LIMIT=${KIOSK_RENDER_ERROR_LIMIT:-5}
+# Only the windows of these app_ids are shown (fnmatch patterns): the app,
+# and glmark2 for labwc-hwaccel-check. Other windows (the RustDesk connection
+# manager of the mirror) stay hidden. Empty: show every window.
+export CAGE_APP_IDS=${KIOSK_APP_IDS-"gpu-test com.github.glmark2.glmark2"}
+# Log level of the compositor (info: as labwc -V; debug)
+export CAGE_LOG=${KIOSK_LOG:-info}
+# The app and the mirror (Cage's only client; Cage exits when it ends)
+KIOSK_APP=${KIOSK_APP:-/usr/libexec/kiosk/kiosk-app}
 
 RENDER_ERROR_RE='Failed to render|Failed to import|Failed to allocate|Failed to create (a )?(texture|render buffer|swapchain|allocator)|gbm_bo_create failed|EGL_BAD_|GL_INVALID_|GL_OUT_OF_MEMORY|Failed to (begin|submit|end) .*(render|command)'
 
-log() { echo "labwc-session: $*"; }
+log() { echo "kiosk-session: $*"; }
 
 # The image ships the en_US locale only (IMAGE_LINGUAS = "en-us"); C.UTF-8 is
-# not installed, and foot needs a UTF-8 locale. The system default (LANG=C
-# from systemd) is replaced, so applications started from the desktop get it.
+# not installed. The system default (LANG=C from systemd) is replaced, so the
+# app gets a UTF-8 locale.
 case ${LANG:-} in
 *UTF-8*|*utf8*) ;;
 *) LANG=en_US.UTF-8 ;;
@@ -55,9 +65,9 @@ esac
 export LANG
 unset LC_ALL
 
-# waybar and other GTK clients need a session bus. pam_systemd normally
-# provides one at $XDG_RUNTIME_DIR/bus (user@.service + dbus.socket); if it
-# is missing, run the whole session under dbus-run-session.
+# The portals and the remote desktop server need the session bus. pam_systemd
+# normally provides one at $XDG_RUNTIME_DIR/bus (user@.service + dbus.socket);
+# if it is missing, run the whole session under dbus-run-session.
 if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
     if [ -n "$XDG_RUNTIME_DIR" ] && [ -S "$XDG_RUNTIME_DIR/bus" ]; then
         export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
@@ -71,45 +81,20 @@ fi
 # wlroots try its X11 backend, which is not built.
 unset DISPLAY
 
-# Session type (LABWC_DEMO_SESSION in /etc/default/labwc; labwc-admin.service
-# sets admin):
-#   kiosk    the touch screen kiosk: the GPU Test app full screen, nothing
-#            else (configuration /etc/xdg/labwc-kiosk)
-#   desktop  the labwc desktop with panel and launcher (/etc/xdg/labwc, per
-#            user ~/.config/labwc)
-#   admin    the admin user's unattended desktop on a virtual (headless)
-#            output, used through the remote desktop (/etc/xdg/labwc-admin)
-LABWC_DEMO_SESSION=${LABWC_DEMO_SESSION:-kiosk}
-case $LABWC_DEMO_SESSION in
-kiosk)
-    set -- -C /etc/xdg/labwc-kiosk "$@" ;;
-admin)
-    set -- -C /etc/xdg/labwc-admin "$@"
-    # No display or input devices; no seat needed
-    export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1
-    export WLR_HEADLESS_OUTPUTS=${WLR_HEADLESS_OUTPUTS:-1}
-    ;;
-desktop) ;;
-*)
-    log "unknown LABWC_DEMO_SESSION '$LABWC_DEMO_SESSION', using desktop"
-    LABWC_DEMO_SESSION=desktop ;;
-esac
-export LABWC_DEMO_SESSION
-log "session type: $LABWC_DEMO_SESSION"
-
 export XDG_SESSION_TYPE=wayland
-export XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-labwc:wlroots}
+# "wlroots": xdg-desktop-portal uses xdg-desktop-portal-wlr (wlroots-portals.conf)
+export XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-wlroots}
 export GDK_BACKEND=${GDK_BACKEND:-wayland}
 export QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-wayland}
 export SDL_VIDEODRIVER=${SDL_VIDEODRIVER:-wayland}
 
 # State that survives session restarts but not reboots (/tmp is a tmpfs)
-STATE_DIR=/tmp/labwc-session-$(id -u)
+STATE_DIR=/tmp/kiosk-session-$(id -u)
 mkdir -p "$STATE_DIR" && chmod 0755 "$STATE_DIR"
 failed_file="$STATE_DIR/failed"
 touch "$failed_file"
-# Written once labwc answers Wayland clients; labwc-splash (labwc.service)
-# ends the boot splash then
+# Written once the compositor answers Wayland clients; kiosk-splash
+# (kiosk.service) ends the boot splash then
 ready_file="$STATE_DIR/ready"
 rm -f "$ready_file"
 
@@ -134,7 +119,7 @@ kms_card() {
 }
 
 # Use only the display controller as wlroots DRM backend device
-if [ "$LABWC_DEMO_SESSION" != admin ] && [ -z "$WLR_DRM_DEVICES" ] && card=$(kms_card); then
+if [ -z "$WLR_DRM_DEVICES" ] && card=$(kms_card); then
     export WLR_DRM_DEVICES=$card
     log "display device: $card"
 fi
@@ -142,7 +127,7 @@ fi
 # Print the environment assignments for a strategy, or fail if unknown
 strategy_env() {
     finish=
-    [ "$LABWC_RENDER_FINISH" = 1 ] && finish=" WLR_RENDERER_FINISH=1"
+    [ "$KIOSK_RENDER_FINISH" = 1 ] && finish=" WLR_RENDERER_FINISH=1"
     case $1 in
     gles2)        echo "WLR_RENDERER=gles2 WLR_EGL_SKIP_DEVICE=1$finish" ;;
     gles2-render)
@@ -154,29 +139,28 @@ strategy_env() {
     esac
 }
 
-# Copy labwc's output to the journal. During the first $LABWC_FALLBACK_WINDOW
-# seconds, count renderer errors and stop labwc (pid $1) if there are too many.
+# Copy the compositor's output to the journal. During the first
+# $KIOSK_FALLBACK_WINDOW seconds, count renderer errors and stop the
+# compositor (pid $1) if there are too many.
 watch_output() {
     pid=$1 marker=$2 start=$(date +%s) errors=0
     while IFS= read -r line; do
         printf '%s\n' "$line"
         if printf '%s\n' "$line" | grep -Eq "$RENDER_ERROR_RE"; then
             errors=$((errors + 1))
-            if [ "$errors" -ge "$LABWC_RENDER_ERROR_LIMIT" ]; then
-                log "$errors renderer errors, stopping labwc"
+            if [ "$errors" -ge "$KIOSK_RENDER_ERROR_LIMIT" ]; then
+                log "$errors renderer errors, stopping the compositor"
                 echo "renderer errors" > "$marker"
                 kill "$pid" 2>/dev/null
             fi
         fi
-        [ $(( $(date +%s) - start )) -ge "$LABWC_FALLBACK_WINDOW" ] && break
+        [ $(( $(date +%s) - start )) -ge "$KIOSK_FALLBACK_WINDOW" ] && break
     done
     exec cat
 }
 
-# Wait until labwc (pid $1) answers Wayland clients. Stop it if it does not
-# within $LABWC_START_TIMEOUT seconds, e.g. because a GPU driver hangs.
 # True if a compositor in $XDG_RUNTIME_DIR answers Wayland clients
-labwc_answers() {
+compositor_answers() {
     for sock in "${XDG_RUNTIME_DIR:-/tmp}"/wayland-*; do
         case $sock in *.lock) continue ;; esac
         [ -S "$sock" ] || continue
@@ -185,47 +169,53 @@ labwc_answers() {
     return 1
 }
 
+# Wait until the compositor (pid $1) answers Wayland clients. Stop it if it
+# does not within $KIOSK_START_TIMEOUT seconds, e.g. because a GPU driver
+# hangs.
 watch_startup() {
     pid=$1 marker=$2 t=0
-    while [ "$t" -lt "$LABWC_START_TIMEOUT" ]; do
+    while [ "$t" -lt "$KIOSK_START_TIMEOUT" ]; do
         kill -0 "$pid" 2>/dev/null || return 0
-        if labwc_answers; then
-            log "labwc is up after ${t}s"
+        if compositor_answers; then
+            log "the compositor is up after ${t}s"
             : > "$ready_file"
             return 0
         fi
         sleep 1
         t=$((t + 1))
     done
-    log "labwc did not start within ${LABWC_START_TIMEOUT}s, stopping it"
-    echo "no response from labwc" > "$marker"
+    log "the compositor did not start within ${KIOSK_START_TIMEOUT}s, stopping it"
+    echo "no response from the compositor" > "$marker"
     kill "$pid" 2>/dev/null
     sleep 3
     kill -9 "$pid" 2>/dev/null
 }
 
-# Run labwc with a strategy. Returns 0 if labwc ended normally, 1 if the
-# strategy failed (and labwc should be tried with the next one), 2 if labwc
-# failed after it had been running for a while.
+# Run the compositor with a strategy. Returns 0 if it ended normally, 1 if
+# the strategy failed (and the next one should be tried), 2 if it failed
+# after it had been running for a while, 3 if it crashed after startup.
 run_strategy() {
     name=$1 envs=$2
-    shift 2
     fifo="$STATE_DIR/output.$$" marker="$STATE_DIR/marker.$$"
     rm -f "$fifo" "$marker"
     mkfifo "$fifo" || return 1
 
-    log "starting labwc with renderer strategy '$name' ($envs)"
+    log "starting Cage with renderer strategy '$name' ($envs)"
     echo "$name" > "$STATE_DIR/renderer"
     start=$(date +%s)
+    # Cage: no client-side decorations (-d), VT switching for maintenance
+    # (-s: Ctrl+Alt+F2), the kiosk app as its client
     # shellcheck disable=SC2086
-    env $envs labwc $LABWC_ARGS "$@" > "$fifo" 2>&1 &
+    env $envs cage -d -s -- "$KIOSK_APP" > "$fifo" 2>&1 &
     pid=$!
     watch_output "$pid" "$marker" < "$fifo" &
     watcher=$!
     watch_startup "$pid" "$marker" &
     starter=$!
-    # Stop labwc when systemd stops the session
-    trap 'kill $pid 2>/dev/null' TERM INT HUP
+    # Stop the compositor when systemd stops the session. Cage only waits
+    # for its client (kiosk-app) when it ends, so stop that too.
+    stopping=
+    trap 'stopping=1; kill $pid 2>/dev/null; pkill -TERM -P $pid 2>/dev/null' TERM INT HUP
     wait "$pid"
     rc=$?
     # wait returns early when a trapped signal arrives
@@ -236,13 +226,18 @@ run_strategy() {
     kill "$watcher" "$starter" 2>/dev/null
     rm -f "$fifo"
 
+    if [ -n "$stopping" ]; then
+        log "stopped"
+        rm -f "$marker"
+        return 0
+    fi
     if [ -e "$marker" ]; then
         log "strategy '$name' failed: $(cat "$marker") within ${elapsed}s"
         rm -f "$marker"
         return 1
     fi
     if [ "$rc" -eq 0 ]; then
-        log "labwc exited normally after ${elapsed}s"
+        log "the compositor exited normally after ${elapsed}s"
         return 0
     fi
     if [ "$rc" -gt 128 ]; then
@@ -250,32 +245,32 @@ run_strategy() {
     else
         reason="exit code $rc"
     fi
-    if [ "$elapsed" -lt "$LABWC_FALLBACK_WINDOW" ]; then
-        log "strategy '$name' failed: labwc $reason after ${elapsed}s"
+    if [ "$elapsed" -lt "$KIOSK_FALLBACK_WINDOW" ]; then
+        log "strategy '$name' failed: Cage $reason after ${elapsed}s"
         return 1
     fi
-    log "labwc $reason after ${elapsed}s with strategy '$name'"
+    log "Cage $reason after ${elapsed}s with strategy '$name'"
     # A crash after startup: don't use this strategy again until reboot
     [ "$rc" -gt 128 ] && return 3
     return 2
 }
 
 if [ -n "$WLR_RENDERER" ]; then
-    log "using WLR_RENDERER=$WLR_RENDERER (forced in /etc/default/labwc)"
+    log "using WLR_RENDERER=$WLR_RENDERER (forced in /etc/default/kiosk)"
     echo "$WLR_RENDERER (forced)" > "$STATE_DIR/renderer"
-    # Report when labwc is up (for the boot splash); no fallback here
+    # Report when the compositor is up (for the boot splash); no fallback here
     (
         t=0
         while [ "$t" -lt 240 ]; do
-            labwc_answers && { : > "$ready_file"; exit 0; }
+            compositor_answers && { : > "$ready_file"; exit 0; }
             sleep 0.5
             t=$((t + 1))
         done
     ) &
-    exec labwc $LABWC_ARGS "$@"
+    exec cage -d -s -- "$KIOSK_APP"
 fi
 
-for s in $LABWC_RENDERERS; do
+for s in $KIOSK_RENDERERS; do
     if grep -qx "$s" "$failed_file"; then
         log "skipping strategy '$s' (failed earlier in this boot)"
         continue
@@ -284,7 +279,7 @@ for s in $LABWC_RENDERERS; do
         log "skipping unknown or unavailable strategy '$s'"
         continue
     fi
-    run_strategy "$s" "$envs" "$@"
+    run_strategy "$s" "$envs"
     rc=$?
     case $rc in
     0) exit 0 ;;
@@ -297,4 +292,5 @@ done
 
 log "all renderer strategies failed, using pixman"
 echo "pixman (last resort)" > "$STATE_DIR/renderer"
-exec env WLR_RENDERER=pixman labwc $LABWC_ARGS "$@"
+export WLR_RENDERER=pixman
+exec cage -d -s -- "$KIOSK_APP"

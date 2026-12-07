@@ -1,5 +1,5 @@
 // System: host name, live status (uptime, load, temperature, memory,
-// storage), the display session (kiosk or desktop) and power.
+// storage) and power.
 using System;
 using System.Globalization;
 using System.IO;
@@ -15,10 +15,9 @@ namespace GpuTest.Pages.Settings
     internal sealed class SystemPanel : SettingsPanel
     {
         private readonly TextBlock host = AppTheme.Value(), uptime = AppTheme.Value(), load = AppTheme.Value(),
-            temp = AppTheme.Value(), memory = AppTheme.Value(), storage = AppTheme.Value(), session = AppTheme.Value();
+            temp = AppTheme.Value(), memory = AppTheme.Value(), storage = AppTheme.Value();
         private readonly TextBox newHost = AppTheme.TextField("new host name", 300);
-        private readonly StatusText hostStatus = new StatusText(), sessionStatus = new StatusText(),
-            powerStatus = new StatusText();
+        private readonly StatusText hostStatus = new StatusText(), powerStatus = new StatusText();
         private readonly DispatcherTimer timer;
 
         public SystemPanel() : base("System")
@@ -35,14 +34,6 @@ namespace GpuTest.Pages.Settings
                 AppTheme.Row("Temperature", temp),
                 AppTheme.Row("Memory", memory),
                 AppTheme.Row("Storage (/)", storage)));
-            Children.Add(AppTheme.Card("Display session",
-                AppTheme.Row("Current", session),
-                AppTheme.Label("Kiosk: this app full screen on the touch display. Desktop: the labwc desktop " +
-                    "with panel and launcher. Switching restarts the display session.", AppTheme.Dim, 15),
-                AppTheme.Buttons(
-                    AppTheme.AsyncButton("Kiosk", () => SetSession("kiosk"), sessionStatus),
-                    AppTheme.AsyncButton("Desktop", () => SetSession("desktop"), sessionStatus)),
-                sessionStatus));
             Children.Add(AppTheme.Card("Power",
                 AppTheme.Buttons(
                     AppTheme.AsyncButton("Restart", () => Power("reboot", "Restart",
@@ -58,8 +49,6 @@ namespace GpuTest.Pages.Settings
         public override void Shown()
         {
             host.Text = Sys.Read("/proc/sys/kernel/hostname") ?? "-";
-            string mode = Sys.KeyValues("/etc/default/labwc").Get("LABWC_DEMO_SESSION");
-            session.Text = string.IsNullOrEmpty(mode) || mode == "kiosk" ? "Kiosk" : mode == "desktop" ? "Desktop" : mode;
             Update();
             timer.Start();
         }
@@ -161,18 +150,6 @@ namespace GpuTest.Pages.Settings
                 if (!(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-'))
                     return false;
             return true;
-        }
-
-        private async Task SetSession(string mode)
-        {
-            string text = mode == "kiosk"
-                ? "Switch to the kiosk session (this app full screen)? The display session restarts."
-                : "Switch to the labwc desktop session? The display session restarts and this app closes.";
-            if (MainWindow.Current != null &&
-                !await MainWindow.Current.Dialogs.Confirm("Display session", text, "Switch"))
-                return;
-            ShellResult r = await Shell.Helper("session-mode", mode);
-            sessionStatus.Result(r.Ok ? null : r.Message, "Switching...");
         }
 
         private async Task Power(string action, string title, string text)

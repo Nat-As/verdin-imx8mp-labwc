@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Boot the labwc demo image's rootfs in qemu-system-aarch64 and check that the
-labwc desktop comes up from systemd at boot.
+touch screen kiosk (Cage) comes up from systemd at boot, and the remote
+desktop servers (the admin's labwc desktop starts only on demand).
 
 Test tooling only (not part of the image). Uses the generic qemuarm64 kernel
 from build-qemu-test, the image's .wic (rootfs = partition 2), virtio-gpu as
@@ -157,7 +158,7 @@ try:
     time.sleep(3)
     send("export PS1='# '")
     run("export SYSTEMD_PAGER= SYSTEMD_COLORS=0 TERM=dumb; stty cols 200")
-    # Give labwc and the autostart clients time to come up under TCG
+    # Give the kiosk (Cage) and its clients time to come up under TCG
     time.sleep(int(os.environ.get("SETTLE", "150")))
     if frames_thread:
         stop_frames.set()
@@ -166,22 +167,24 @@ try:
     diag = []
     for cmd in [
         "systemctl is-system-running; systemctl get-default",
-        "systemctl --no-pager status seatd labwc | head -40",
-        "loginctl list-sessions --no-legend; cat /sys/class/tty/tty0/active",
-        "ps -eo user,pid,args | grep -E 'seatd|labwc|waybar|swaybg|dbus-daemon' | grep -v grep",
-        "ls -la /run/user/1000/ 2>&1 | head; cat /run/user/1000/labwc-renderer",
-        "journalctl -b -t labwc --no-pager -o cat | grep -E 'labwc-session|Creating .* renderer|Seat opened|ERROR' | head -30",
+        "systemctl --no-pager status seatd kiosk | head -40",
+        "loginctl list-sessions --no-legend; loginctl list-users --no-legend; cat /sys/class/tty/tty0/active",
+        "ps -eo user,pid,args | grep -E 'seatd|cage|labwc|waybar|swaybg|rustdesk|dbus-daemon' | grep -v grep",
+        "journalctl -b -t kiosk --no-pager -o cat | grep -E 'kiosk-session|kiosk-app|Creating .* renderer|Bound the Wayland|Not showing|Seat opened|ERROR' | head -30",
         "journalctl -b -u seatd --no-pager | tail -15",
-        "cat /tmp/labwc-session-*/renderer; echo failed:; cat /tmp/labwc-session-*/failed",
+        "cat /tmp/kiosk-session-*/renderer; echo failed:; cat /tmp/kiosk-session-*/failed",
         "labwc-hwaccel-check -q 2>&1 | head -45",
-        "pgrep -a plymouthd || echo 'plymouthd not running'; systemctl is-active plymouth-start plymouth-quit plymouth-quit-wait getty@tty1 labwc; cat /proc/cmdline",
-        "journalctl -b --no-pager -o short-monotonic -u plymouth-start -u labwc | grep -iE 'plymouth|splash|Started|Starting' | head -20",
+        "pgrep -a plymouthd || echo 'plymouthd not running'; systemctl is-active plymouth-start plymouth-quit plymouth-quit-wait getty@tty1 kiosk; cat /proc/cmdline",
+        "journalctl -b --no-pager -o short-monotonic -u plymouth-start -u kiosk | grep -iE 'plymouth|splash|Started|Starting' | head -20",
         "ls -la /dev/dri; id dev",
         f"env | grep DISPLAY; sudo -u {DESKTOP} -i sh -c 'env | grep -E DISPLAY'",
         "grep -E '^root:' /etc/shadow | cut -d: -f1-2; cat /etc/default/dropbear",
-        "systemd-cgls --no-pager -u user.slice | head -20; systemctl status labwc --no-pager | grep -A3 CGroup",
-        "journalctl -b --no-pager -o verbose -g labwc-session | grep -E '_SYSTEMD_UNIT|_SYSTEMD_USER_UNIT|SYSLOG_IDENTIFIER|MESSAGE=' | head -12",
-        "journalctl -b --no-pager _UID=1000 -o cat | grep -E 'labwc-session|Creating .* renderer|GLES2|EGL|Failed|ERROR' | head -30",
+        "systemd-cgls --no-pager -u user.slice | head -30",
+        # Admin desktop: RustDesk from boot, labwc not started before a connection
+        f"systemctl --user -M {ADMIN}@ is-active argos-remote-admin.service labwc-admin.service xdg-desktop-portal-wlr.service",
+        "journalctl -b -t argos-remote -t labwc-admin --no-pager -o cat | tail -20",
+        "argos-remote info",
+        "journalctl -b --no-pager _UID=1000 -o cat | grep -E 'kiosk|Creating .* renderer|GLES2|EGL|Failed|ERROR' | head -30",
     ]:
         diag.append(f"$ {cmd}\n{run(cmd)}\n")
     extra = os.environ.get("EXTRA_CMDS")
@@ -208,7 +211,7 @@ try:
     diag.append("$ journalctl -b -t gpu-test -t glmark2\n"
                 f"{run('journalctl -b -t gpu-test -t glmark2 --no-pager -o cat | tail -n 20')}\n")
     # Restart the session to make sure the unit is restartable
-    diag.append(f"$ systemctl restart labwc\n{run('systemctl restart labwc; sleep 5; systemctl is-active labwc')}\n")
+    diag.append(f"$ systemctl restart kiosk\n{run('systemctl restart kiosk; sleep 5; systemctl is-active kiosk')}\n")
     with open(os.path.join(work, "diag.txt"), "w") as f:
         f.write("".join(diag))
     send("poweroff")
